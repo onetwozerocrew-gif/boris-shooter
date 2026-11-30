@@ -225,6 +225,60 @@
       if (!this._canPlay()) return;
       this._playTone('triangle', 620, 820, 0.045, 0.09);
     }
+
+    playUltimateReady() {
+      if (!this._canPlay()) return;
+      this._playTone('triangle', 523, 659, 0.09, 0.14);
+      this._playTone('triangle', 784, 1046, 0.14, 0.16, 0.09);
+    }
+
+    playUltimatePies() {
+      if (!this._canPlay()) return;
+      // Весёлый вихрь пирожков
+      this._playNoise(0.32, 'bandpass', 700, 1800, 0.16);
+      this._playTone('triangle', 320, 680, 0.16, 0.16);
+      this._playTone('sine', 520, 920, 0.18, 0.14, 0.1);
+    }
+
+    playPieHit() {
+      if (!this._canPlay()) return;
+      this._playTone('sine', 290, 95, 0.09, 0.18);
+      this._playNoise(0.08, 'lowpass', 900, 220, 0.16);
+    }
+
+    playUltimateBmw() {
+      if (!this._canPlay()) return;
+      // Басовый рёв мотора BMW E60 + двойной сигнал
+      this._playTone('sawtooth', 72, 185, 0.65, 0.24);
+      this._playTone('sawtooth', 108, 250, 0.55, 0.14, 0.06);
+      this._playNoise(0.55, 'lowpass', 620, 1350, 0.22);
+      // Сигнал братвы "бип-бип"
+      this._playTone('square', 415, 415, 0.12, 0.1, 0.14);
+      this._playTone('square', 523, 523, 0.12, 0.1, 0.14);
+      this._playTone('square', 415, 415, 0.16, 0.1, 0.32);
+      this._playTone('square', 523, 523, 0.16, 0.1, 0.32);
+    }
+
+    playCarHit() {
+      if (!this._canPlay()) return;
+      this._playTone('sawtooth', 135, 42, 0.16, 0.25);
+      this._playNoise(0.14, 'lowpass', 820, 140, 0.24);
+    }
+
+    playUltimateScream() {
+      if (!this._canPlay()) return;
+      // Мощная звуковая волна истошного крика
+      this._playTone('sawtooth', 420, 740, 0.24, 0.18);
+      this._playTone('square', 310, 520, 0.32, 0.12, 0.04);
+      this._playNoise(0.32, 'bandpass', 1500, 700, 0.24);
+    }
+
+    playEnemyPop() {
+      if (!this._canPlay()) return;
+      // Сочный комиксный хлопок лопнувшего Бориса
+      this._playTone('sine', 240, 880, 0.075, 0.2);
+      this._playNoise(0.09, 'highpass', 1400, 3200, 0.22, 0.03);
+    }
   }
 
   NB.sound = new SoundEngine();

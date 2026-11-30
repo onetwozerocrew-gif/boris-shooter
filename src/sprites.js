@@ -775,11 +775,253 @@
     }
   }
 
+  // ===== ПИРОЖОК АНДРЕЯ (СУПЕР-СИЛА «КРУГОВОРОТ ПИРОЖКОВ») =====
+  function drawPie(ctx, pie) {
+    ctx.save();
+    ctx.translate(pie.x, pie.y);
+    ctx.rotate(pie.spin);
+
+    // Лёгкий золотистый ореол вращения
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.26)';
+    ctx.beginPath();
+    ctx.arc(0, 0, pie.radius + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Основа румяного пирожка с заострёнными краями
+    ctx.fillStyle = '#d97706';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-16, 0);
+    ctx.quadraticCurveTo(-8, -11, 0, -10.5);
+    ctx.quadraticCurveTo(8, -11, 16, 0);
+    ctx.quadraticCurveTo(8, 11, 0, 10.5);
+    ctx.quadraticCurveTo(-8, 11, -16, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Румяная верхняя корочка
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.ellipse(0, -1.5, 11, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Защип теста по центру
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.quadraticCurveTo(-5, -2.5, 0, 0);
+    ctx.quadraticCurveTo(5, 2.5, 10, 0);
+    ctx.stroke();
+
+    // Блик масла
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(-3, -4, 4.5, 1.8, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // ===== BMW E60 ЛЁХИ (СУПЕР-СИЛА «ПРИЗЫВ БРАТВЫ», ВИД СВЕРХУ, ЕДЕТ СПРАВА НАЛЕВО) =====
+  function drawBmwE60(ctx, car) {
+    const L = car.length; // ~200
+    const W = car.width;  // ~88
+    const halfL = L / 2;
+    const halfW = W / 2;
+
+    ctx.save();
+    ctx.translate(car.x, car.y);
+    // Рисуем машину передом вправо (+X), затем разворачиваем влево (Math.PI)
+    ctx.rotate(Math.PI);
+
+    // Глубокая тень под машиной
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    drawRoundedRect(ctx, -halfL - 6, -halfW + 7, L + 6, W, 20);
+    ctx.fill();
+
+    // Корпус BMW E60 (спортивный хищный седан, глянцевый чёрный / тёмный графит)
+    ctx.fillStyle = car.bodyColor || '#151922';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-halfL + 10, -halfW + 3);
+    ctx.lineTo(halfL - 22, -halfW + 2);
+    ctx.quadraticCurveTo(halfL + 2, -halfW + 6, halfL + 4, -halfW + 18);
+    ctx.lineTo(halfL + 4, halfW - 18);
+    ctx.quadraticCurveTo(halfL + 2, halfW - 6, halfL - 22, halfW - 2);
+    ctx.lineTo(-halfL + 10, halfW - 3);
+    ctx.quadraticCurveTo(-halfL - 2, halfW - 6, -halfL - 2, halfW - 18);
+    ctx.lineTo(-halfL - 2, -halfW + 18);
+    ctx.quadraticCurveTo(-halfL - 2, -halfW + 6, -halfL + 10, -halfW + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Фирменные острые выштамповки на капоте E60 (V-образные линии от «ноздрей»)
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(halfL - 6, -11);
+    ctx.lineTo(24, -24);
+    ctx.moveTo(halfL - 6, 11);
+    ctx.lineTo(24, 24);
+    ctx.stroke();
+
+    // Глянцевый блик на капоте и крыльях
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+    drawRoundedRect(ctx, 28, -halfW + 10, halfL - 40, 12, 6);
+    ctx.fill();
+
+    // Фирменные двойные «ноздри» решётки радиатора с хромом
+    ctx.fillStyle = '#090b10';
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, halfL - 6, -15, 8, 12, 3);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, halfL - 6, 3, 8, 12, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Эмблема BMW (бело-синий кружок на капоте)
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(halfL - 15, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Знаменитые раскосые фары E60 с «бровками» и светящимися «ангельскими глазками»
+    ctx.fillStyle = '#e0f2fe';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.8;
+    // Левая фара (верх)
+    ctx.beginPath();
+    ctx.moveTo(halfL - 2, -halfW + 10);
+    ctx.lineTo(halfL - 16, -halfW + 5);
+    ctx.lineTo(halfL - 12, -halfW + 22);
+    ctx.lineTo(halfL + 1, -halfW + 21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Правая фара (низ)
+    ctx.beginPath();
+    ctx.moveTo(halfL - 2, halfW - 10);
+    ctx.lineTo(halfL - 16, halfW - 5);
+    ctx.lineTo(halfL - 12, halfW - 22);
+    ctx.lineTo(halfL + 1, halfW - 21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Оранжевые «бровки» поворотников E60
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(halfL - 16, -halfW + 6);
+    ctx.lineTo(halfL - 6, -halfW + 9);
+    ctx.moveTo(halfL - 16, halfW - 6);
+    ctx.lineTo(halfL - 6, halfW - 9);
+    ctx.stroke();
+
+    // Тонированное лобовое и заднее стёкла
+    ctx.fillStyle = '#0c1322';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    drawRoundedRect(ctx, 10, -halfW + 11, 32, W - 22, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    drawRoundedRect(ctx, -halfL + 24, -halfW + 12, 26, W - 24, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Крыша с люком и глянцевым отблеском
+    ctx.fillStyle = car.roofColor || '#1e2533';
+    drawRoundedRect(ctx, -halfL + 46, -halfW + 13, 62, W - 26, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Люк на крыше
+    ctx.fillStyle = '#090d16';
+    drawRoundedRect(ctx, -8, -16, 22, 32, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Боковые зеркала
+    ctx.fillStyle = car.bodyColor || '#151922';
+    drawRoundedRect(ctx, 22, -halfW - 5, 11, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 22, halfW - 2, 11, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Задние фонари E60 с яркими красными полосами (Celis)
+    ctx.fillStyle = '#ef4444';
+    drawRoundedRect(ctx, -halfL - 1, -halfW + 8, 9, 20, 3);
+    ctx.fill();
+    drawRoundedRect(ctx, -halfL - 1, halfW - 28, 9, 20, 3);
+    ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillRect(-halfL, -halfW + 12, 5, 3);
+    ctx.fillRect(-halfL, -halfW + 19, 5, 3);
+    ctx.fillRect(-halfL, halfW - 24, 5, 3);
+    ctx.fillRect(-halfL, halfW - 17, 5, 3);
+
+    // Двойной хромированный выхлоп
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-halfL - 6, halfW - 22, 6, 4);
+    ctx.fillRect(-halfL - 6, halfW - 15, 6, 4);
+
+    ctx.restore();
+  }
+
+  // ===== ЗВУКОВАЯ ВОЛНА КРИКА ПАШИ =====
+  function drawScreamWave(ctx, wave) {
+    const t = Math.max(0, wave.life / wave.maxLife);
+    ctx.save();
+    ctx.translate(wave.x, wave.y);
+    ctx.globalAlpha = t * 0.92;
+
+    // Зигзагообразная звуковая ударная волна
+    const segments = 32;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 8 * t + 2;
+    ctx.beginPath();
+    for (let i = 0; i <= segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const jitter = (i % 2 === 0 ? 1 : -1) * (8 * t + 2);
+      const r = wave.radius + jitter;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 3.5 * t + 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, wave.radius * 0.92, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   NB.Sprites = {
     drawPlayer: drawPlayer,
     drawBoris: drawBoris,
     drawPickup: drawPickup,
     drawMuzzleFlash: drawMuzzleFlash,
+    drawPie: drawPie,
+    drawBmwE60: drawBmwE60,
+    drawScreamWave: drawScreamWave,
     drawRoundedRect: drawRoundedRect
   };
 })(window.NightBrawl = window.NightBrawl || {});

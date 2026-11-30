@@ -28,6 +28,8 @@
         reloadFill: document.getElementById('reload-fill'),
         dashFill: document.getElementById('dash-fill'),
         dashText: document.getElementById('dash-text'),
+        ultFill: document.getElementById('ult-fill'),
+        ultText: document.getElementById('ult-text'),
         buffsBar: document.getElementById('buffs-bar'),
 
         waveNum: document.getElementById('wave-num'),
@@ -44,6 +46,9 @@
         mobileDashBtn: document.getElementById('btn-mobile-dash'),
         mobileDashLabel: document.getElementById('mobile-dash-label'),
         mobileReloadBtn: document.getElementById('btn-mobile-reload'),
+        mobileUltBtn: document.getElementById('btn-mobile-ult'),
+        mobileUltIcon: document.getElementById('mobile-ult-icon'),
+        mobileUltLabel: document.getElementById('mobile-ult-label'),
 
         soundButtons: document.querySelectorAll('.btn-sound'),
 
@@ -90,6 +95,7 @@
           '</div>' +
           '<h2 class="card-name">' + cfg.name + '</h2>' +
           '<div class="card-weapon">' + cfg.weaponName + '</div>' +
+          '<div class="card-ult">' + cfg.ultimate.icon + ' Супер: ' + cfg.ultimate.name + '</div>' +
           '<p class="card-tagline">' + cfg.tagline + '</p>' +
           '<div class="card-stats">' +
             this._statRow('Здоровье', cfg.stats.hp, '#22c55e') +
@@ -196,6 +202,9 @@
       this.el.hudAvatar.style.borderColor = charCfg.accent;
       this.el.hudName.textContent = charCfg.name;
       this.el.hudWeapon.textContent = charCfg.weaponName;
+      if (this.el.mobileUltIcon && charCfg.ultimate) {
+        this.el.mobileUltIcon.textContent = charCfg.ultimate.icon;
+      }
     }
 
     showGameOver(summary) {
@@ -266,6 +275,39 @@
       }
       if (this.el.mobileReloadBtn) {
         this.el.mobileReloadBtn.classList.toggle('reloading', player.reloading);
+      }
+
+      // Супер-способность (шкала в HUD и мобильная кнопка СУПЕР)
+      const ultCfg = player.cfg.ultimate;
+      const ultActive = player.ultActiveTimer > 0;
+      const ultReady = player.isUltReady();
+      const ultPct = ultActive
+        ? Math.round((player.ultActiveTimer / ultCfg.duration) * 100)
+        : Math.min(100, Math.floor((player.ultCharge / player.ultMax) * 100));
+
+      if (this.el.ultFill && this.el.ultText) {
+        this.el.ultFill.style.width = ultPct + '%';
+        this.el.ultFill.classList.toggle('ready', ultReady);
+        this.el.ultFill.classList.toggle('active', ultActive);
+        if (ultActive) {
+          this.el.ultText.textContent = ultCfg.icon + ' ' + ultCfg.shortName + ' ' + player.ultActiveTimer.toFixed(1) + 'с';
+        } else if (ultReady) {
+          this.el.ultText.textContent = ultCfg.icon + ' ' + ultCfg.shortName + ' ГОТОВ [ПКМ]!';
+        } else {
+          this.el.ultText.textContent = ultCfg.icon + ' СУПЕР [ПКМ]: ' + ultPct + '%';
+        }
+      }
+
+      if (this.el.mobileUltBtn && this.el.mobileUltLabel) {
+        this.el.mobileUltBtn.classList.toggle('ready', ultReady);
+        this.el.mobileUltBtn.classList.toggle('active', ultActive);
+        if (ultActive) {
+          this.el.mobileUltLabel.textContent = player.ultActiveTimer.toFixed(1) + 'с';
+        } else if (ultReady) {
+          this.el.mobileUltLabel.textContent = 'СУПЕР!';
+        } else {
+          this.el.mobileUltLabel.textContent = ultPct + '%';
+        }
       }
 
       // Волна и счёт

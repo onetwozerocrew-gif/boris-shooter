@@ -50,6 +50,7 @@
         <span><b>WASD / Стрелки</b> — шаг</span>
         <span><b>Мышь</b> — фонарик и прицел</span>
         <span><b>ЛКМ</b> — стрельба</span>
+        <span><b>ПКМ</b> — супер-сила</span>
         <span><b>R</b> — перезарядка</span>
         <span><b>Пробел / Shift</b> — рывок</span>
       </div>
@@ -57,7 +58,7 @@
       <div class="controls-strip mobile-controls-hint">
         <span><b>Левый стик</b> — бег и поворот фонарика</span>
         <span><b>Огонь</b> — выстрел / очередь</span>
-        <span><b>⚡ / R</b> — рывок и перезарядка</span>
+        <span><b>Супер / ⚡ / R</b> — ульта, рывок, перезарядка</span>
       </div>
     </div>
   </section>
@@ -118,6 +119,10 @@
             <div id="dash-fill" class="bar-fill dash-fill ready" style="width:100%"></div>
             <span id="dash-text" class="bar-text small">РЫВОК ГОТОВ [ПРОБЕЛ]</span>
           </div>
+          <div class="bar-track ult-track">
+            <div id="ult-fill" class="bar-fill ult-fill" style="width:0%"></div>
+            <span id="ult-text" class="bar-text small">СУПЕР [ПКМ]: 0%</span>
+          </div>
         </div>
       </div>
 
@@ -139,6 +144,11 @@
       </div>
 
       <div class="mobile-right-cluster">
+        <button id="btn-mobile-ult" type="button" class="touch-action-btn ult-btn" aria-label="Супер-сила">
+          <span id="mobile-ult-icon" class="touch-btn-icon">🥟</span>
+          <span id="mobile-ult-label" class="touch-btn-label">0%</span>
+        </button>
+
         <button id="btn-mobile-dash" type="button" class="touch-action-btn dash-btn ready" aria-label="Рывок">
           <span class="touch-btn-icon">⚡</span>
           <span id="mobile-dash-label" class="touch-btn-label">РЫВОК</span>

@@ -55,6 +55,41 @@
       // Импульс отбрасывания при получении удара
       this.knockVx = 0;
       this.knockVy = 0;
+
+      // Супер-способность (ульта)
+      this.ultMax = cfg.ultimate.chargeMax;
+      this.ultCharge = 0;
+      this.ultReadyNotified = false;
+      this.ultActiveTimer = 0;
+      this.ultTickTimer = 0;
+      this.ultPhase = 0;
+    }
+
+    addUltCharge(amount, game) {
+      if (this.ultActiveTimer > 0 || amount <= 0) return;
+      this.ultCharge = Math.min(this.ultMax, this.ultCharge + amount);
+      if (this.ultCharge >= this.ultMax && !this.ultReadyNotified) {
+        this.ultReadyNotified = true;
+        NB.sound.playUltimateReady();
+        if (game) {
+          game.spawnText(this.x, this.y - 42, this.cfg.ultimate.icon + ' СУПЕР ГОТОВ!', '#fde047', 20);
+        }
+      }
+    }
+
+    isUltReady() {
+      return this.ultCharge >= this.ultMax && this.ultActiveTimer <= 0;
+    }
+
+    tryUltimate(game) {
+      if (!this.isUltReady()) return false;
+      this.ultCharge = 0;
+      this.ultReadyNotified = false;
+      this.ultActiveTimer = this.cfg.ultimate.duration;
+      this.ultTickTimer = 0;
+      this.ultPhase = 0;
+      game.activateUltimate(this);
+      return true;
     }
 
     update(dt, input, arena, camera, game) {
@@ -91,7 +126,7 @@
       let mx = 0;
       let my = 0;
       const stickLen = Math.hypot(input.moveX || 0, input.moveY || 0);
-      if (stickLen > 0.08) {
+      if (stickLen > 0.04) {
         const clamped = Math.min(1, stickLen);
         mx = (input.moveX / stickLen) * clamped;
         my = (input.moveY / stickLen) * clamped;
@@ -107,10 +142,10 @@
         }
       }
 
-      // Прицеливание: на телефоне быстрый поворот по левому стику, на ПК — по курсору мыши
+      // Прицеливание: на телефоне сверхбыстрый поворот (+30%) по левому стику, на ПК — по курсору мыши
       if (input.useTouch) {
-        if (stickLen > 0.08) {
-          this.angle = lerpAngle(this.angle, Math.atan2(my, mx), dt * 18);
+        if (stickLen > 0.04) {
+          this.angle = lerpAngle(this.angle, Math.atan2(my, mx), dt * 24);
         }
       } else {
         const zoom = game.zoom || 1;
@@ -118,7 +153,15 @@
         const worldMouseY = input.mouseY / zoom + camera.y;
         this.angle = Math.atan2(worldMouseY - this.y, worldMouseX - this.x);
       }
-      this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * (input.useTouch ? 24 : 15));
+      this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * (input.useTouch ? 32 : 16));
+
+      // Небольшой пассивный дозаряд супер-силы, чтобы шкала ощущалась живой
+      if (this.ultActiveTimer > 0) {
+        this.ultActiveTimer = Math.max(0, this.ultActiveTimer - dt);
+        game.updateActiveUltimate(this, dt);
+      } else {
+        this.addUltCharge(dt * (this.id === 'andrey' ? 7 : 4.5), game);
+      }
 
       const moveMag = Math.hypot(mx, my);
       const speedBoost = this.buffs.speed > 0 ? NB.CONFIG.PICKUPS.types.speed.multiplier : 1;
@@ -431,7 +474,40 @@
       this.punchAnim = 0;
       this.punchSide = Math.random() < 0.5 ? 0 : 1;
       this.strafeSign = Math.random() < 0.5 ? 1 : -1;
+      this.fearTimer = 0;
       this.dead = false;
+    }
+
+    applyFear(duration, game) {
+      if (this.isBoss) return;
+      const wasScared = this.fearTimer > 0;
+      this.fearTimer = Math.max(this.fearTimer, duration);
+      this.state = 'chase';
+      if (!wasScared && game) {
+        const panicWords = ['ААА!!', 'МАМА!!', 'БЕЖИМ!', '😱'];
+        game.spawnText(
+          this.x,
+          this.y - this.radius - 10,
+          panicWords[Math.floor(Math.random() * panicWords.length)],
+          '#38bdf8',
+          17
+        );
+      }
+    }
+
+    popFromScream(game) {
+      if (this.dead) return;
+      this.hp = 0;
+      this.dead = true;
+      NB.sound.playEnemyPop();
+      game.spawnText(this.x, this.y - 18, 'ЧПОК!', '#fde047', 23);
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.25;
+        const spd = 140 + Math.random() * 240;
+        const col = i % 3 === 0 ? '#ef233c' : (i % 3 === 1 ? '#fde047' : '#38bdf8');
+        game.spawnParticle(this.x, this.y, Math.cos(a) * spd, Math.sin(a) * spd, 5 + Math.random() * 4, col, 0.4);
+      }
+      game.onEnemyKilled(this, true);
     }
 
     update(dt, player, arena, game) {
@@ -450,6 +526,23 @@
 
       const prevX = this.x;
       const prevY = this.y;
+
+      // Паническое бегство от «Истошного крика» Паши
+      if (this.fearTimer > 0) {
+        this.fearTimer = Math.max(0, this.fearTimer - dt);
+        const fleeAngle = Math.atan2(-dy, -dx);
+        this.angle = lerpAngle(this.angle, fleeAngle, dt * 14);
+        const fleeSpeed = this.speed * 1.28;
+        this.x += (-nx * fleeSpeed + this.knockVx) * dt;
+        this.y += (-ny * fleeSpeed + this.knockVy) * dt;
+        this.walkTime += dt * 1.6;
+
+        const dampFear = Math.exp(-9 * dt);
+        this.knockVx *= dampFear;
+        this.knockVy *= dampFear;
+        arena.resolveCircle(this);
+        return;
+      }
 
       if (this.state === 'chase') {
         this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 9);
@@ -552,13 +645,17 @@
       }
     }
 
-    takeDamage(dmg, knockback, dirX, dirY, isCrit, game) {
+    takeDamage(dmg, knockback, dirX, dirY, isCrit, game, fromUlt) {
       this.hp -= dmg;
       this.hitFlash = 0.1;
 
       const kbScale = this.isBoss ? 0.32 : 1.0;
       this.knockVx += dirX * knockback * kbScale;
       this.knockVy += dirY * knockback * kbScale;
+
+      if (!fromUlt && game && game.player) {
+        game.player.addUltCharge(dmg * 0.65, game);
+      }
 
       NB.sound.playHit(isCrit);
 
@@ -590,7 +687,7 @@
 
       if (this.hp <= 0 && !this.dead) {
         this.dead = true;
-        game.onEnemyKilled(this);
+        game.onEnemyKilled(this, Boolean(fromUlt));
       }
     }
   }
@@ -782,6 +879,177 @@
     }
   }
 
+  // ===== СНАРЯДЫ И ОБЪЕКТЫ СУПЕР-СПОСОБНОСТЕЙ =====
+  class PieProjectile {
+    constructor(x, y, angle) {
+      this.x = x;
+      this.y = y;
+      const spd = 560;
+      this.vx = Math.cos(angle) * spd;
+      this.vy = Math.sin(angle) * spd;
+      this.spin = angle;
+      this.radius = 16;
+      this.damage = 125;
+      this.life = 1.25;
+      this.hitSet = new Set();
+      this.dead = false;
+    }
+
+    update(dt, arena, game) {
+      // Лёгкое закручивание траектории для эффекта настоящего «круговорота пирожков»
+      const rot = 1.35 * dt;
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
+      const nvx = this.vx * cos - this.vy * sin;
+      const nvy = this.vx * sin + this.vy * cos;
+      this.vx = nvx;
+      this.vy = nvy;
+
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.spin += dt * 15;
+      this.life -= dt;
+
+      if (this.life <= 0 || this.x < 0 || this.x > arena.width || this.y < 0 || this.y > arena.height) {
+        this.dead = true;
+        return;
+      }
+
+      for (let i = 0; i < game.enemies.length; i++) {
+        const e = game.enemies[i];
+        if (e.dead || this.hitSet.has(e)) continue;
+        const dx = e.x - this.x;
+        const dy = e.y - this.y;
+        const hitR = e.radius + this.radius;
+        if (dx * dx + dy * dy <= hitR * hitR) {
+          this.hitSet.add(e);
+          const spd = Math.hypot(this.vx, this.vy) || 1;
+          NB.sound.playPieHit();
+          e.takeDamage(this.damage, 320, this.vx / spd, this.vy / spd, false, game, true);
+          for (let k = 0; k < 6; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = 60 + Math.random() * 140;
+            game.spawnParticle(this.x, this.y, Math.cos(a) * s, Math.sin(a) * s, 3.5, '#fbbf24', 0.25);
+          }
+        }
+      }
+    }
+  }
+
+  class BmwCar {
+    constructor(startX, laneY, delay, colorIndex) {
+      this.x = startX;
+      this.y = laneY;
+      this.delay = delay;
+      this.speed = 1120;
+      this.length = 200;
+      this.width = 88;
+      const palettes = [
+        { body: '#12161f', roof: '#1d2433' },
+        { body: '#1c2433', roof: '#273247' },
+        { body: '#18181b', roof: '#27272a' }
+      ];
+      const pal = palettes[colorIndex % palettes.length];
+      this.bodyColor = pal.body;
+      this.roofColor = pal.roof;
+      this.hitSet = new Set();
+      this.dead = false;
+    }
+
+    update(dt, arena, game) {
+      if (this.delay > 0) {
+        this.delay -= dt;
+        return;
+      }
+
+      this.x -= this.speed * dt;
+
+      // Дым из двойного выхлопа и следы шин
+      if (Math.random() < 0.75) {
+        game.spawnParticle(
+          this.x + this.length * 0.52,
+          this.y + 18 + (Math.random() - 0.5) * 8,
+          70 + Math.random() * 80,
+          (Math.random() - 0.5) * 40,
+          6 + Math.random() * 4,
+          '#94a3b8',
+          0.32
+        );
+      }
+      if (Math.random() < 0.35) {
+        arena.addSkidMark(this.x + 20, this.y, 0);
+      }
+
+      // Сбиваем всех Борисов на полосе движения BMW E60
+      const halfL = this.length / 2 + 8;
+      const halfW = this.width / 2 + 12;
+      for (let i = 0; i < game.enemies.length; i++) {
+        const e = game.enemies[i];
+        if (e.dead || this.hitSet.has(e)) continue;
+        if (Math.abs(e.x - this.x) <= halfL + e.radius && Math.abs(e.y - this.y) <= halfW + e.radius) {
+          this.hitSet.add(e);
+          NB.sound.playCarHit();
+          game.addShake(9);
+          const dmg = e.isBoss ? 240 : 999;
+          const upOrDown = e.y < this.y ? -0.55 : 0.55;
+          e.takeDamage(dmg, 680, -0.85, upOrDown, true, game, true);
+          game.spawnText(e.x, e.y - 26, e.isBoss ? 'ТАРАН E60!' : 'БРАТВА!', '#c084fc', 21);
+        }
+      }
+
+      if (this.x < -this.length - 140) {
+        this.dead = true;
+      }
+    }
+  }
+
+  class ScreamWave {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+      this.radius = 28;
+      this.maxRadius = 430;
+      this.maxLife = 0.52;
+      this.life = 0.52;
+      this.hitSet = new Set();
+      this.dead = false;
+    }
+
+    update(dt, game) {
+      this.life -= dt;
+      if (this.life <= 0) {
+        this.dead = true;
+        return;
+      }
+      const progress = 1 - this.life / this.maxLife;
+      this.radius = 28 + (this.maxRadius - 28) * progress;
+
+      for (let i = 0; i < game.enemies.length; i++) {
+        const e = game.enemies[i];
+        if (e.dead || this.hitSet.has(e)) continue;
+        const dx = e.x - this.x;
+        const dy = e.y - this.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= this.radius + e.radius) {
+          this.hitSet.add(e);
+          const nx = dist > 0.1 ? dx / dist : 1;
+          const ny = dist > 0.1 ? dy / dist : 0;
+
+          if (!e.isBoss && (dist < 225 || e.hp <= 60)) {
+            // Близкие или ослабленные Борисы лопаются от истошного крика!
+            e.popFromScream(game);
+          } else {
+            // Остальные получают урон и в панике разбегаются прочь
+            e.takeDamage(e.isBoss ? 48 : 42, 280, nx, ny, false, game, true);
+            if (!e.dead && !e.isBoss) {
+              e.applyFear(2.6, game);
+            }
+          }
+        }
+      }
+    }
+  }
+
   NB.Entities = {
     Player: Player,
     Bullet: Bullet,
@@ -789,6 +1057,9 @@
     ShellCasing: ShellCasing,
     Particle: Particle,
     FloatingText: FloatingText,
-    Pickup: Pickup
+    Pickup: Pickup,
+    PieProjectile: PieProjectile,
+    BmwCar: BmwCar,
+    ScreamWave: ScreamWave
   };
 })(window.NightBrawl = window.NightBrawl || {});

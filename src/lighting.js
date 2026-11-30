@@ -27,7 +27,7 @@
     }
 
     // Оценка освещённости точки в мире (0..1), чтобы враги в темноте оставались скрытыми
-    getVisibility(x, y, player, lamps, time) {
+    getVisibility(x, y, player, lamps, time, extras) {
       const cfg = NB.CONFIG.LIGHTING;
       const boosted = player.buffs.superLight > 0;
       const haloR = boosted ? cfg.boostHaloRadius : cfg.playerHaloRadius;
@@ -78,15 +78,38 @@
         }
       }
 
+      // 5. Свет от супер-способностей (фары BMW E60, волны крика и пирожки)
+      if (extras) {
+        const cars = extras.bmwCars || [];
+        for (let i = 0; i < cars.length; i++) {
+          const c = cars[i];
+          const cd = Math.hypot(x - c.x, y - c.y);
+          if (cd < 160) vis = Math.max(vis, 0.9);
+          // Свет фар вперёд (влево от BMW)
+          if (x < c.x && c.x - x < 440 && Math.abs(y - c.y) < 120) {
+            vis = Math.max(vis, 0.95);
+          }
+        }
+        const waves = extras.screamWaves || [];
+        for (let i = 0; i < waves.length; i++) {
+          const sw = waves[i];
+          const sd = Math.hypot(x - sw.x, y - sw.y);
+          if (sd < sw.radius + 70) vis = Math.max(vis, 0.9);
+        }
+      }
+
       return Math.min(1, Math.max(0, vis));
     }
 
-    render(mainCtx, camera, player, enemies, pickups, lamps, time, zoom) {
+    render(mainCtx, camera, player, enemies, pickups, lamps, time, zoom, extras) {
       const cfg = NB.CONFIG.LIGHTING;
       const ctx = this.ctx;
       const W = this.width;
       const H = this.height;
       const z = zoom || 1;
+      const bmwCars = (extras && extras.bmwCars) || [];
+      const pies = (extras && extras.pies) || [];
+      const screamWaves = (extras && extras.screamWaves) || [];
 
       const px = (player.x - camera.x) * z;
       const py = (player.y - camera.y) * z;
@@ -181,12 +204,80 @@
         ctx.fill();
       }
 
+      // 6. Фары BMW E60, сияние пирожков и звуковых волн
+      for (let i = 0; i < bmwCars.length; i++) {
+        const car = bmwCars[i];
+        const fx = (car.x - car.length * 0.48 - camera.x) * z;
+        const fyTop = (car.y - car.width * 0.28 - camera.y) * z;
+        const fyBot = (car.y + car.width * 0.28 - camera.y) * z;
+        const cx = (car.x - camera.x) * z;
+        const cy = (car.y - camera.y) * z;
+
+        // Подсветка самого кузова BMW
+        const bodyGrad = ctx.createRadialGradient(cx, cy, 12 * z, cx, cy, 145 * z);
+        bodyGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
+        bodyGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 145 * z, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Два ярких луча «ангельских глазок» влево
+        this._cutCone(ctx, fx, fyTop, Math.PI, 420 * z, 0.25, 0.96, z);
+        this._cutCone(ctx, fx, fyBot, Math.PI, 420 * z, 0.25, 0.96, z);
+      }
+
+      for (let i = 0; i < pies.length; i++) {
+        const pie = pies[i];
+        const pxPie = (pie.x - camera.x) * z;
+        const pyPie = (pie.y - camera.y) * z;
+        const pieGrad = ctx.createRadialGradient(pxPie, pyPie, 4 * z, pxPie, pyPie, 58 * z);
+        pieGrad.addColorStop(0, 'rgba(0,0,0,0.75)');
+        pieGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pieGrad;
+        ctx.beginPath();
+        ctx.arc(pxPie, pyPie, 58 * z, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < screamWaves.length; i++) {
+        const sw = screamWaves[i];
+        const sx = (sw.x - camera.x) * z;
+        const sy = (sw.y - camera.y) * z;
+        const sr = Math.max(20, (sw.radius + 70) * z);
+        const sGrad = ctx.createRadialGradient(sx, sy, Math.max(4, (sw.radius - 40) * z), sx, sy, sr);
+        sGrad.addColorStop(0, 'rgba(0,0,0,0.85)');
+        sGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sGrad;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Накладываем маску темноты на основной холст
       mainCtx.save();
       mainCtx.drawImage(this.canvas, 0, 0);
 
       // Тёплая дымка самого луча фонарика и оранжевый отблеск выстрела
       mainCtx.globalCompositeOperation = 'screen';
+
+      // Яркие бело-голубые конусы фар BMW E60 поверх темноты
+      for (let i = 0; i < bmwCars.length; i++) {
+        const car = bmwCars[i];
+        const fx = (car.x - car.length * 0.48 - camera.x) * z;
+        const fy = (car.y - camera.y) * z;
+        const headLen = 400 * z;
+        const hGrad = mainCtx.createRadialGradient(fx, fy, 10 * z, fx, fy, headLen);
+        hGrad.addColorStop(0, 'rgba(224, 242, 254, 0.42)');
+        hGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.16)');
+        hGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        mainCtx.fillStyle = hGrad;
+        mainCtx.beginPath();
+        mainCtx.moveTo(fx, fy);
+        mainCtx.arc(fx, fy, headLen, Math.PI - 0.34, Math.PI + 0.34);
+        mainCtx.closePath();
+        mainCtx.fill();
+      }
 
       const beamGrad = mainCtx.createRadialGradient(px, py, 10 * z, px, py, coneLen);
       beamGrad.addColorStop(0, boosted ? 'rgba(254, 249, 195, 0.24)' : 'rgba(255, 246, 200, 0.16)');

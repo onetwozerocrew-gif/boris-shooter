@@ -13,14 +13,14 @@
     },
 
     LIGHTING: {
-      darknessAlpha: 0.945,
-      coneLength: 500,
-      coneHalfAngle: 0.43,
-      boostConeLength: 760,
-      boostConeHalfAngle: 0.62,
-      playerHaloRadius: 138,
-      boostHaloRadius: 210,
-      muzzleRadius: 240,
+      darknessAlpha: 0.94,
+      coneLength: 560,
+      coneHalfAngle: 0.44,
+      boostConeLength: 820,
+      boostConeHalfAngle: 0.64,
+      playerHaloRadius: 158,
+      boostHaloRadius: 230,
+      muzzleRadius: 250,
       muzzleDuration: 0.085
     },
 
@@ -67,6 +67,16 @@
           muzzleScale: 1.35,
           shellColor: '#ef4444',
           sound: 'shotgun'
+        },
+        ultimate: {
+          id: 'pies',
+          name: 'Круговорот пирожков',
+          shortName: 'ПИРОЖКИ',
+          icon: '🥟',
+          chargeMax: 340,
+          chargePerKill: 46,
+          duration: 4.8,
+          color: '#f59e0b'
         }
       },
 
@@ -105,6 +115,16 @@
           muzzleScale: 0.85,
           shellColor: '#fbbf24',
           sound: 'smg'
+        },
+        ultimate: {
+          id: 'scream',
+          name: 'Истошный крик',
+          shortName: 'КРИК',
+          icon: '📢',
+          chargeMax: 600,
+          chargePerKill: 42,
+          duration: 3.6,
+          color: '#ef4444'
         }
       },
 
@@ -143,6 +163,16 @@
           muzzleScale: 1.05,
           shellColor: '#fde047',
           sound: 'pistol'
+        },
+        ultimate: {
+          id: 'bmw',
+          name: 'Призыв братвы',
+          shortName: 'БРАТВА',
+          icon: '🚘',
+          chargeMax: 600,
+          chargePerKill: 42,
+          duration: 3.5,
+          color: '#c084fc'
         }
       }
     },

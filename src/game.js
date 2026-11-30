@@ -21,6 +21,9 @@
       this.particles = [];
       this.texts = [];
       this.pickups = [];
+      this.pies = [];
+      this.bmwCars = [];
+      this.screamWaves = [];
 
       this.camera = { x: 0, y: 0, shake: 0, shakeX: 0, shakeY: 0 };
       this.zoom = 1;
@@ -166,6 +169,9 @@
         if (code === 'KeyR') {
           self.player.startReload();
         }
+        if (code === 'KeyQ' || code === 'KeyE') {
+          self.player.tryUltimate(self);
+        }
         if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
           e.preventDefault();
           self.player.tryDash(self.input, self.arena, self);
@@ -199,11 +205,15 @@
       });
 
       this.canvas.addEventListener('pointerdown', function (e) {
-        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        if (e.pointerType !== 'mouse') return;
         self.input.useTouch = false;
         NB.sound.init();
-        if (self.state === 'playing' && !self.pausedForRotate) {
+        if (self.state !== 'playing' || self.pausedForRotate || !self.player) return;
+        if (e.button === 0) {
           self.input.mouseDown = true;
+        } else if (e.button === 2) {
+          e.preventDefault();
+          self.player.tryUltimate(self);
         }
       });
 
@@ -225,8 +235,9 @@
       const fireBtn = this._touchState.fireBtn;
       const dashBtn = document.getElementById('btn-mobile-dash');
       const reloadBtn = document.getElementById('btn-mobile-reload');
+      const ultBtn = document.getElementById('btn-mobile-ult');
       const mobileLayer = document.getElementById('mobile-controls');
-      const maxRadius = 44;
+      const maxRadius = 34;
 
       // Блокируем double-tap zoom и pinch-zoom на мобильных (включая iOS Safari и Telegram WebView)
       document.addEventListener('dblclick', function (e) {
@@ -275,12 +286,16 @@
         leftKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
 
         const mag = Math.min(1, dist / maxRadius);
-        if (mag < 0.08) {
+        if (mag < 0.04) {
           self.input.moveX = 0;
           self.input.moveY = 0;
         } else {
-          self.input.moveX = dx / maxRadius;
-          self.input.moveY = dy / maxRadius;
+          // Ускоренный отклик: персонаж сразу начинает двигаться и разворачиваться без вялости
+          const curved = Math.pow(mag, 0.78);
+          const nx = dx / (dist || 1);
+          const ny = dy / (dist || 1);
+          self.input.moveX = nx * curved;
+          self.input.moveY = ny * curved;
         }
       }
 
@@ -361,6 +376,17 @@
           }
         });
       }
+
+      if (ultBtn) {
+        ultBtn.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          self._enableTouchMode();
+          NB.sound.init();
+          if (self.state === 'playing' && self.player && !self.pausedForRotate) {
+            self.player.tryUltimate(self);
+          }
+        });
+      }
     }
 
     resize() {
@@ -372,12 +398,12 @@
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.lighting.resize(this.viewWidth, this.viewHeight);
 
-      // На мобильных/низких экранах отдаляем камеру, чтобы сохранялся хороший обзор
+      // Поднимаем камеру повыше для лучшего обзора на ПК и телефонах
       if (this.isTouchDevice || this.viewHeight < 560) {
-        const z = Math.min(this.viewWidth / 1060, this.viewHeight / 600);
-        this.zoom = Math.max(0.62, Math.min(1, z));
+        const z = Math.min(this.viewWidth / 1280, this.viewHeight / 720);
+        this.zoom = Math.max(0.50, Math.min(0.76, z));
       } else {
-        this.zoom = 1;
+        this.zoom = 0.82;
       }
 
       this._checkOrientation();
@@ -405,6 +431,9 @@
       this.particles = [];
       this.texts = [];
       this.pickups = [];
+      this.pies = [];
+      this.bmwCars = [];
+      this.screamWaves = [];
 
       this.score = 0;
       this.kills = 0;
@@ -524,11 +553,85 @@
       return 'medkit';
     }
 
-    onEnemyKilled(enemy) {
+    // ===== АКТИВАЦИЯ И ОБНОВЛЕНИЕ СУПЕР-СПОСОБНОСТЕЙ =====
+    activateUltimate(player) {
+      const ult = player.cfg.ultimate;
+
+      if (ult.id === 'pies') {
+        NB.sound.playUltimatePies();
+        this.addShake(10);
+        this.ui.showBanner('🥟 КРУГОВОРОТ ПИРОЖКОВ!', false);
+        // Стартовый залп пирожков по кругу
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, a));
+        }
+        player.ultTickTimer = 0.14;
+      } else if (ult.id === 'bmw') {
+        NB.sound.playUltimateBmw();
+        this.addShake(14);
+        this.ui.showBanner('🚘 ПРИЗЫВ БРАТВЫ — BMW E60!', false);
+        // 3 BMW E60 мчатся справа-налево по трём полосам сверху вниз
+        const minCenter = this.arena.wall + 340;
+        const maxCenter = this.arena.height - this.arena.wall - 340;
+        const baseY = Math.max(minCenter, Math.min(maxCenter, player.y));
+        const lanes = [baseY - 255, baseY, baseY + 255];
+        for (let i = 0; i < lanes.length; i++) {
+          this.bmwCars.push(new NB.Entities.BmwCar(
+            this.arena.width + 180,
+            lanes[i],
+            i * 0.28,
+            i
+          ));
+        }
+      } else if (ult.id === 'scream') {
+        this.ui.showBanner('📢 ИСТОШНЫЙ КРИК ПАШИ!', true);
+        this._emitScreamPulse(player);
+        player.ultTickTimer = 0.52;
+      }
+    }
+
+    updateActiveUltimate(player, dt) {
+      const ultId = player.cfg.ultimate.id;
+      player.ultTickTimer -= dt;
+
+      if (ultId === 'pies' && player.ultTickTimer <= 0) {
+        player.ultTickTimer = 0.14;
+        player.ultPhase += 0.55;
+        this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, player.ultPhase));
+        this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, player.ultPhase + Math.PI));
+      } else if (ultId === 'scream' && player.ultTickTimer <= 0) {
+        player.ultTickTimer = 0.54;
+        this._emitScreamPulse(player);
+      }
+    }
+
+    _emitScreamPulse(player) {
+      NB.sound.playUltimateScream();
+      this.addShake(8.5);
+      this.screamWaves.push(new NB.Entities.ScreamWave(player.x, player.y));
+
+      // Комиксная нецензурная брань во все стороны
+      const swears = ['$#@%!', 'БЛ#@!!', 'ЁПТ#!', 'Х#$%!!', 'С@#А!!', 'П#@$Ц!', 'ТВОЮ %#$!', 'НАХ#$!!'];
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 34 + Math.random() * 55;
+        const word = swears[Math.floor(Math.random() * swears.length)];
+        const col = i === 0 ? '#fde047' : (i === 1 ? '#ff4d6d' : '#ffffff');
+        this.spawnText(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, word, col, 19);
+      }
+    }
+
+    onEnemyKilled(enemy, fromUlt) {
       this.kills += 1;
       this.score += enemy.scoreValue;
       this.arena.addKnockoutMark(enemy.x, enemy.y, enemy.isBoss);
       NB.sound.playEnemyDown(enemy.isBoss);
+
+      if (!fromUlt && this.player) {
+        const bonus = this.player.cfg.ultimate.chargePerKill * (enemy.isBoss ? 2.5 : 1);
+        this.player.addUltCharge(bonus, this);
+      }
 
       if (enemy.isBoss) {
         this.addShake(16);
@@ -734,6 +837,22 @@
         if (this.pickups[i].dead) this.pickups.splice(i, 1);
       }
 
+      // Обновление объектов супер-способностей
+      for (let i = this.pies.length - 1; i >= 0; i--) {
+        this.pies[i].update(dt, this.arena, this);
+        if (this.pies[i].dead) this.pies.splice(i, 1);
+      }
+
+      for (let i = this.bmwCars.length - 1; i >= 0; i--) {
+        this.bmwCars[i].update(dt, this.arena, this);
+        if (this.bmwCars[i].dead) this.bmwCars.splice(i, 1);
+      }
+
+      for (let i = this.screamWaves.length - 1; i >= 0; i--) {
+        this.screamWaves[i].update(dt, this);
+        if (this.screamWaves[i].dead) this.screamWaves.splice(i, 1);
+      }
+
       if (this.player.hp <= 0) {
         this._triggerGameOver();
         return;
@@ -780,10 +899,21 @@
         NB.Sprites.drawPickup(ctx, this.pickups[i], this.time);
       }
 
+      const lightExtras = {
+        bmwCars: this.bmwCars,
+        pies: this.pies,
+        screamWaves: this.screamWaves
+      };
+
+      // 2.5. Звуковые волны крика Паши
+      for (let i = 0; i < this.screamWaves.length; i++) {
+        NB.Sprites.drawScreamWave(ctx, this.screamWaves[i]);
+      }
+
       // 3. Борисы (скрыты за пределами света)
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
-        const vis = this.lighting.getVisibility(e.x, e.y, this.player, this.arena.lamps, this.time);
+        const vis = this.lighting.getVisibility(e.x, e.y, this.player, this.arena.lamps, this.time, lightExtras);
         if (vis > 0.05 || e.isBoss) {
           ctx.save();
           ctx.translate(e.x, e.y);
@@ -803,6 +933,16 @@
       // 5. Препятствия (машины, ящики, столбы)
       this.arena.drawObstacles(ctx);
 
+      // 5.5. Пирожки Андрея и три BMW E60 братвы Лёхи
+      for (let i = 0; i < this.pies.length; i++) {
+        NB.Sprites.drawPie(ctx, this.pies[i]);
+      }
+      for (let i = 0; i < this.bmwCars.length; i++) {
+        if (this.bmwCars[i].delay <= 0) {
+          NB.Sprites.drawBmwE60(ctx, this.bmwCars[i]);
+        }
+      }
+
       // 6. Пули и частицы
       for (let i = 0; i < this.bullets.length; i++) {
         this.bullets[i].draw(ctx);
@@ -813,7 +953,7 @@
 
       ctx.restore();
 
-      // 7. Слой темноты и динамический свет фонаря с учётом зума
+      // 7. Слой темноты и динамический свет фонаря с учётом зума и фар BMW
       this.lighting.render(
         ctx,
         { x: camDrawX, y: camDrawY },
@@ -822,7 +962,8 @@
         this.pickups,
         this.arena.lamps,
         this.time,
-        this.zoom
+        this.zoom,
+        lightExtras
       );
 
       // 8. Комиксные надписи попаданий/критов поверх темноты

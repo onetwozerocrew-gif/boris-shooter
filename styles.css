@@ -284,6 +284,17 @@ body.touch-mode.in-game {
   letter-spacing: 0.05em;
 }
 
+.card-ult {
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(9, 11, 18, 0.55);
+  border: 2px solid rgba(250, 204, 21, 0.4);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
 .card-tagline {
   margin: 8px 0 12px;
   font-size: 12.5px;
@@ -557,6 +568,36 @@ body.touch-mode.in-game .mobile-controls {
   opacity: 0.65;
 }
 
+.touch-action-btn.ult-btn {
+  right: 112px;
+  bottom: 98px;
+  width: 68px;
+  height: 68px;
+  background: rgba(71, 85, 105, 0.42);
+  border-color: rgba(203, 213, 225, 0.35);
+  opacity: 0.42;
+}
+
+.touch-action-btn.ult-btn.ready {
+  background: rgba(234, 179, 8, 0.72);
+  border-color: #fef08a;
+  color: var(--ink);
+  text-shadow: none;
+  opacity: 0.82;
+  animation: ultPulse 1s ease-in-out infinite;
+}
+
+.touch-action-btn.ult-btn.active {
+  background: rgba(168, 85, 247, 0.72);
+  border-color: #e9d5ff;
+  opacity: 0.8;
+}
+
+@keyframes ultPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(250, 204, 21, 0.55); transform: scale(1); }
+  50% { box-shadow: 0 0 22px rgba(250, 204, 21, 0.95); transform: scale(1.06); }
+}
+
 .touch-btn-icon {
   font-size: 20px;
   line-height: 1;
@@ -711,7 +752,7 @@ body.touch-mode.in-game .mobile-controls {
 /* Активные бонусы */
 .buffs-bar {
   position: fixed;
-  bottom: 112px;
+  bottom: 142px;
   left: 20px;
   display: flex;
   gap: 8px;
@@ -819,6 +860,28 @@ body.touch-mode.in-game .mobile-controls {
 
 .dash-fill.ready {
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+}
+
+.ult-track {
+  height: 17px;
+}
+
+.ult-fill {
+  background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+}
+
+.ult-fill.ready {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  animation: ultBarGlow 0.9s ease-in-out infinite;
+}
+
+.ult-fill.active {
+  background: linear-gradient(180deg, #f472b6 0%, #ef4444 100%);
+}
+
+@keyframes ultBarGlow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.28); }
 }
 
 .boss-track {
@@ -1108,7 +1171,15 @@ body.touch-mode.in-game .mobile-controls {
 
   .card-weapon {
     font-size: 10px;
-    margin-bottom: 5px;
+    margin-bottom: 2px;
+  }
+
+  .card-ult {
+    margin-top: 2px;
+    margin-bottom: 4px;
+    font-size: 9px;
+    padding: 1px 6px;
+    border-width: 1.5px;
   }
 
   .card-stats {
@@ -1256,7 +1327,8 @@ body.touch-mode .hp-track {
   border-width: 2px;
 }
 
-body.touch-mode .dash-track {
+body.touch-mode .dash-track,
+body.touch-mode .ult-track {
   display: none;
 }
 
