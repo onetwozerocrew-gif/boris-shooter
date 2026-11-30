@@ -438,9 +438,9 @@ body.touch-mode.in-game .mobile-controls {
 
 .joystick-zone {
   position: fixed;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  width: 144px;
-  height: 144px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 172px;
+  height: 172px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -449,27 +449,27 @@ body.touch-mode.in-game .mobile-controls {
 }
 
 .joystick-zone.left {
-  left: max(18px, env(safe-area-inset-left));
+  left: max(14px, env(safe-area-inset-left));
 }
 
 .mobile-right-cluster {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  width: 204px;
-  height: 188px;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: 150px;
+  height: 142px;
   pointer-events: none;
   touch-action: none;
 }
 
 .joystick-base {
   position: relative;
-  width: 118px;
-  height: 118px;
+  width: 142px;
+  height: 142px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.22);
-  border: 2.5px solid rgba(248, 250, 252, 0.34);
-  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.22);
+  background: rgba(15, 23, 42, 0.14);
+  border: 2px solid rgba(248, 250, 252, 0.22);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -477,17 +477,17 @@ body.touch-mode.in-game .mobile-controls {
 }
 
 .joystick-zone.active .joystick-base {
-  background: rgba(15, 23, 42, 0.34);
-  border-color: rgba(248, 250, 252, 0.56);
+  background: rgba(15, 23, 42, 0.22);
+  border-color: rgba(248, 250, 252, 0.38);
 }
 
 .joystick-knob {
-  width: 50px;
-  height: 50px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  background: rgba(248, 250, 252, 0.42);
-  border: 2.5px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  background: rgba(248, 250, 252, 0.27);
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
   transform: translate(0px, 0px);
   will-change: transform;
 }
@@ -501,96 +501,96 @@ body.touch-mode.in-game .mobile-controls {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.48);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
   color: rgba(255, 255, 255, 0.92);
   font-family: "Arial Black", "Trebuchet MS", sans-serif;
-  text-shadow: 0 1.5px 2px rgba(9, 11, 18, 0.75);
+  text-shadow: 0 1px 2px rgba(9, 11, 18, 0.7);
   cursor: pointer;
-  opacity: 0.48;
+  opacity: 0.30;
   transition: transform 0.08s ease, opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
 .touch-action-btn:active,
 .touch-action-btn.firing {
-  transform: scale(0.93);
-  opacity: 0.84;
+  transform: scale(0.92);
+  opacity: 0.68;
 }
 
 .touch-action-btn.fire-btn {
   right: 6px;
   bottom: 8px;
-  width: 100px;
-  height: 100px;
-  background: rgba(239, 68, 68, 0.58);
-  border-color: rgba(254, 202, 202, 0.72);
+  width: 70px;
+  height: 70px;
+  background: rgba(239, 68, 68, 0.56);
+  border-color: rgba(254, 202, 202, 0.68);
 }
 
 .touch-action-btn.fire-btn.firing {
-  background: rgba(249, 115, 22, 0.82);
+  background: rgba(249, 115, 22, 0.78);
   border-color: #fef08a;
-  box-shadow: 0 0 20px rgba(249, 115, 22, 0.55);
+  box-shadow: 0 0 16px rgba(249, 115, 22, 0.5);
 }
 
 .fire-icon {
-  width: 34px;
-  height: 34px;
+  width: 24px;
+  height: 24px;
   display: block;
 }
 
 .touch-action-btn.dash-btn {
-  right: 118px;
-  bottom: 16px;
-  width: 70px;
-  height: 70px;
+  right: 86px;
+  bottom: 12px;
+  width: 49px;
+  height: 49px;
   background: rgba(14, 165, 233, 0.52);
-  border-color: rgba(186, 230, 253, 0.65);
+  border-color: rgba(186, 230, 253, 0.62);
 }
 
 .touch-action-btn.dash-btn:not(.ready) {
-  background: rgba(51, 65, 85, 0.42);
-  border-color: rgba(148, 163, 184, 0.35);
-  opacity: 0.38;
+  background: rgba(51, 65, 85, 0.38);
+  border-color: rgba(148, 163, 184, 0.3);
+  opacity: 0.22;
 }
 
 .touch-action-btn.reload-btn {
-  right: 24px;
-  bottom: 120px;
-  width: 58px;
-  height: 58px;
-  background: rgba(245, 158, 11, 0.52);
-  border-color: rgba(254, 240, 138, 0.68);
+  right: 20px;
+  bottom: 86px;
+  width: 41px;
+  height: 41px;
+  background: rgba(245, 158, 11, 0.5);
+  border-color: rgba(254, 240, 138, 0.62);
 }
 
 .touch-action-btn.reload-btn.reloading {
-  background: rgba(71, 85, 105, 0.55);
+  background: rgba(71, 85, 105, 0.5);
   color: #fde047;
-  opacity: 0.65;
+  opacity: 0.45;
 }
 
 .touch-action-btn.ult-btn {
-  right: 112px;
-  bottom: 98px;
-  width: 68px;
-  height: 68px;
-  background: rgba(71, 85, 105, 0.42);
-  border-color: rgba(203, 213, 225, 0.35);
-  opacity: 0.42;
+  right: 80px;
+  bottom: 68px;
+  width: 48px;
+  height: 48px;
+  background: rgba(71, 85, 105, 0.38);
+  border-color: rgba(203, 213, 225, 0.32);
+  opacity: 0.28;
 }
 
 .touch-action-btn.ult-btn.ready {
-  background: rgba(234, 179, 8, 0.72);
+  background: rgba(234, 179, 8, 0.7);
   border-color: #fef08a;
   color: var(--ink);
   text-shadow: none;
-  opacity: 0.82;
+  opacity: 0.62;
   animation: ultPulse 1s ease-in-out infinite;
 }
 
 .touch-action-btn.ult-btn.active {
-  background: rgba(168, 85, 247, 0.72);
+  background: rgba(168, 85, 247, 0.68);
   border-color: #e9d5ff;
-  opacity: 0.8;
+  opacity: 0.58;
 }
 
 @keyframes ultPulse {
@@ -599,14 +599,14 @@ body.touch-mode.in-game .mobile-controls {
 }
 
 .touch-btn-icon {
-  font-size: 20px;
+  font-size: 14px;
   line-height: 1;
 }
 
 .touch-btn-label {
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
-  margin-top: 2px;
+  font-size: 7.5px;
+  letter-spacing: 0.03em;
+  margin-top: 1px;
 }
 
 /* ===== ИГРОВОЙ HUD ===== */
@@ -890,6 +890,20 @@ body.touch-mode.in-game .mobile-controls {
 
 .boss-fill {
   background: linear-gradient(180deg, #ff4d6d 0%, #dc2626 100%);
+}
+
+.boss-bar.zombotkin {
+  border-color: #facc15;
+  background: rgba(28, 25, 10, 0.94);
+  box-shadow: 0 5px 0 var(--ink), 0 0 24px rgba(250, 204, 21, 0.45);
+}
+
+.boss-bar.zombotkin .boss-title {
+  color: #fde047;
+}
+
+.boss-bar.zombotkin .boss-fill {
+  background: linear-gradient(180deg, #fde047 0%, #84cc16 100%);
 }
 
 .bar-text {

@@ -1014,9 +1014,257 @@
     ctx.restore();
   }
 
+  // ===== НОВЫЙ ВРАГ: ЗОМБОТЬКИН И БОСС-ЗОМБОТЬКИН (клетчатая рубашка, очки на седой голове, жёлтые плевки) =====
+  function drawZombotkin(ctx, e, visibility) {
+    const scale = e.isBoss ? 1.48 : 1.08;
+    const walk = e.walkTime * (e.isBoss ? 7.5 : 9);
+    const sway = Math.sin(walk) * 0.08;
+    const spitCharge = e.state === 'spit_windup';
+
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.rotate(sway);
+
+    // Токсично-жёлтая аура у Босса-Зомботькина
+    if (e.isBoss) {
+      const pulse = 0.72 + Math.sin(e.walkTime * 6) * 0.25;
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, 48);
+      grad.addColorStop(0, 'rgba(250, 204, 21, ' + (0.45 * pulse) + ')');
+      grad.addColorStop(0.65, 'rgba(163, 230, 53, ' + (0.24 * pulse) + ')');
+      grad.addColorStop(1, 'rgba(163, 230, 53, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Силуэт на границе темноты — светятся ядовито-жёлтые глаза и капли жижи
+    if (visibility < 0.28 && !e.isBoss) {
+      const edgeAlpha = Math.max(0, (visibility - 0.06) / 0.22);
+      if (edgeAlpha <= 0.02) {
+        ctx.restore();
+        return;
+      }
+      ctx.globalAlpha = edgeAlpha * 0.85;
+      ctx.fillStyle = '#090b12';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 19, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(8.5, -3.6, 2.0, 0, Math.PI * 2);
+      ctx.arc(8.5, 3.6, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (!e.isBoss && visibility < 0.65) {
+      ctx.globalAlpha = 0.55 + ((visibility - 0.28) / 0.37) * 0.45;
+    }
+
+    drawShadow(ctx, 26, 24);
+    // Синие джинсы / ботинки
+    drawFeet(ctx, walk, true, '#1d4ed8', '#1d4ed8', 11.5);
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = OUTLINE;
+
+    // Плотный округлый торс в бело-чёрно-бордовой клетчатой рубашке
+    ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#f1f5f9';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 19.5, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Клетка рубашки внутри силуэта
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 18.5, 23, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.1;
+    for (let x = -18; x <= 18; x += 7) {
+      ctx.beginPath();
+      ctx.moveTo(x, -24);
+      ctx.lineTo(x, 24);
+      ctx.stroke();
+    }
+    for (let y = -20; y <= 20; y += 7) {
+      ctx.beginPath();
+      ctx.moveTo(-22, y);
+      ctx.lineTo(20, y);
+      ctx.stroke();
+    }
+    // Бордовая планка пуговиц спереди по центру (фирменная деталь с фото!)
+    ctx.fillStyle = '#881337';
+    ctx.fillRect(6, -5.5, 13, 11);
+    ctx.restore();
+
+    // Обводка торса
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 19.5, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Вытянутые вперёд зомби-руки в клетчатых рукавах
+    const reach = Math.sin(walk * 1.1) * 3 + (spitCharge ? -4 : 0);
+    ctx.fillStyle = e.hitFlash > 0 ? '#f8fafc' : '#cbd5e1';
+    ctx.lineWidth = 2.6;
+    drawRoundedRect(ctx, 4 + reach, -21, 18, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 4 - reach, 13, 18, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Зеленоватые зомби-кисти
+    ctx.fillStyle = e.hitFlash > 0 ? '#fef08a' : '#84a98c';
+    ctx.beginPath();
+    ctx.arc(23 + reach, -17, 5, 0, Math.PI * 2);
+    ctx.arc(23 - reach, 17, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова Зомботькина (зеленовато-бледная зомби-кожа)
+    ctx.fillStyle = e.hitFlash > 0 ? '#fef9c3' : '#9eb89a';
+    ctx.lineWidth = 2.9;
+    ctx.beginPath();
+    ctx.arc(1, 0, 12.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Густые седые волосы (вид сверху)
+    ctx.fillStyle = '#d4d4d8';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 11.8, Math.PI * 0.34, Math.PI * 1.66);
+    ctx.quadraticCurveTo(5, -6, 6, 0);
+    ctx.quadraticCurveTo(5, 6, 3, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Чёрные прямоугольные очки, закинутые на волосы/лоб (узнаваемая фишка с фото!)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.strokeStyle = '#090b12';
+    ctx.lineWidth = 2.4;
+    drawRoundedRect(ctx, -3, -9.5, 5.5, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, -3, 1.5, 5.5, 8, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -1.5);
+    ctx.lineTo(0, 1.5);
+    ctx.stroke();
+
+    // Светящиеся ядовито-жёлтые зомби-глаза и тёмные брови
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(8.5, -3.8, 2.2, 0, Math.PI * 2);
+    ctx.arc(8.5, 3.8, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(9.1, -3.8, 0.9, 0, Math.PI * 2);
+    ctx.arc(9.1, 3.8, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Тёмные густые брови и седые усы
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.moveTo(6.6, -6.8);
+    ctx.lineTo(9.8, -1.6);
+    ctx.moveTo(6.6, 6.8);
+    ctx.lineTo(9.8, 1.6);
+    ctx.stroke();
+
+    // Заряд ядовито-жёлтого плевка перед выстрелом
+    if (spitCharge) {
+      const pulse = 0.8 + Math.sin(e.stateTimer * 28) * 0.25;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(15, 0, 6.2 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ===== ЖЁЛТЫЙ ПЛЕВОК ЗОМБОТЬКИНА =====
+  function drawSpitProjectile(ctx, spit) {
+    ctx.save();
+    ctx.translate(spit.x, spit.y);
+    ctx.rotate(spit.angle);
+
+    // Светящийся токсично-жёлтый хвост
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(-8, 0, spit.radius * 1.4, spit.radius * 0.78, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Основная капля с чётким чёрным контуром
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(spit.radius * 1.25, 0);
+    ctx.quadraticCurveTo(0, -spit.radius, -spit.radius * 1.1, 0);
+    ctx.quadraticCurveTo(0, spit.radius, spit.radius * 1.25, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Яркий блик внутри жидкости
+    ctx.fillStyle = '#fef9c3';
+    ctx.beginPath();
+    ctx.ellipse(2, -2, spit.radius * 0.42, spit.radius * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // ===== ЯДОВИТАЯ ЖЁЛТАЯ ЛУЖА БОССА-ЗОМБОТЬКИНА =====
+  function drawToxicPuddle(ctx, puddle, time) {
+    const fade = Math.min(1, puddle.life / 1.2);
+    ctx.save();
+    ctx.translate(puddle.x, puddle.y);
+    ctx.globalAlpha = fade * 0.86;
+
+    ctx.fillStyle = 'rgba(234, 179, 8, 0.58)';
+    ctx.strokeStyle = 'rgba(163, 230, 53, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, puddle.radius, puddle.radius * 0.78, puddle.rot, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Лопающиеся пузырьки в луже
+    for (let i = 0; i < 4; i++) {
+      const a = puddle.seed + i * 1.6;
+      const r = puddle.radius * 0.45;
+      const br = 3 + Math.abs(Math.sin(time * 4 + i * 2 + puddle.seed)) * 4.5;
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.7, br, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   NB.Sprites = {
     drawPlayer: drawPlayer,
     drawBoris: drawBoris,
+    drawZombotkin: drawZombotkin,
+    drawSpitProjectile: drawSpitProjectile,
+    drawToxicPuddle: drawToxicPuddle,
     drawPickup: drawPickup,
     drawMuzzleFlash: drawMuzzleFlash,
     drawPie: drawPie,

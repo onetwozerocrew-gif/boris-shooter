@@ -8,6 +8,20 @@
     return current + diff * Math.min(1, factor);
   }
 
+  // Минимальный квадрат расстояния от точки (px, py) до отрезка (x1, y1)-(x2, y2)
+  function distToSegmentSq(px, py, x1, y1, x2, y2) {
+    const vx = x2 - x1;
+    const vy = y2 - y1;
+    const lenSq = vx * vx + vy * vy;
+    if (lenSq < 0.0001) {
+      return (px - x1) * (px - x1) + (py - y1) * (py - y1);
+    }
+    const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+    const cx = x1 + t * vx;
+    const cy = y1 + t * vy;
+    return (px - cx) * (px - cx) + (py - cy) * (py - cy);
+  }
+
   // ===== ИГРОК =====
   class Player {
     constructor(charId, x, y) {
@@ -306,12 +320,35 @@
         const isCrit = Math.random() < w.critChance;
         const dmg = Math.round(w.damage * (isCrit ? w.critMult : 1));
         const speedJitter = w.pellets > 1 ? 0.9 + Math.random() * 0.2 : 1;
+        const dirX = Math.cos(shotAngle);
+        const dirY = Math.sin(shotAngle);
+
+        // Проверка попадания в упор по отрезку от центра игрока до дула, чтобы враги вплотную гарантированно получали урон
+        let closestEnemy = null;
+        let closestDistSq = Infinity;
+        for (let j = 0; j < game.enemies.length; j++) {
+          const e = game.enemies[j];
+          if (e.dead) continue;
+          const hitR = e.radius + w.bulletRadius + 4;
+          if (distToSegmentSq(e.x, e.y, this.x, this.y, mx, my) <= hitR * hitR) {
+            const dSq = (e.x - this.x) * (e.x - this.x) + (e.y - this.y) * (e.y - this.y);
+            if (dSq < closestDistSq) {
+              closestDistSq = dSq;
+              closestEnemy = e;
+            }
+          }
+        }
+
+        if (closestEnemy) {
+          closestEnemy.takeDamage(dmg, w.knockback, dirX, dirY, isCrit, game, false);
+          continue;
+        }
 
         game.bullets.push(new Bullet(
           mx,
           my,
-          Math.cos(shotAngle) * w.bulletSpeed * speedJitter,
-          Math.sin(shotAngle) * w.bulletSpeed * speedJitter,
+          dirX * w.bulletSpeed * speedJitter,
+          dirY * w.bulletSpeed * speedJitter,
           dmg,
           isCrit,
           w.knockback,
@@ -346,10 +383,13 @@
       }
     }
 
-    takeDamage(amount, fromX, fromY, game) {
+    takeDamage(amount, fromX, fromY, game, killerKind) {
       if (this.invulnTimer > 0) return false;
       this.hp = Math.max(0, this.hp - amount);
       this.invulnTimer = 0.52;
+      if (game && killerKind) {
+        game.lastKillerKind = killerKind;
+      }
 
       const dx = this.x - fromX;
       const dy = this.y - fromY;
@@ -434,25 +474,46 @@
     }
   }
 
-  // ===== ПРОТИВНИК: БОКСЁР БОРИС И БОСС-БОРИС =====
+  // ===== ПРОТИВНИКИ: БОКСЁР БОРИС И ЗОМБОТЬКИН (И ИХ БОСС-ВЕРСИИ) =====
   class Enemy {
-    constructor(x, y, wave, isBoss, bossEncounter) {
-      const cfg = NB.CONFIG.ENEMY;
+    constructor(x, y, wave, isBoss, bossEncounter, kind) {
       this.x = x;
       this.y = y;
       this.isBoss = Boolean(isBoss);
-      this.radius = this.isBoss ? cfg.bossRadius : cfg.radius;
+      this.kind = kind || 'boris';
 
-      if (this.isBoss) {
-        this.maxHp = Math.round(cfg.bossBaseHp + (bossEncounter - 1) * cfg.bossHpPerEncounter);
-        this.speed = Math.min(230, cfg.bossBaseSpeed + (bossEncounter - 1) * 12);
-        this.damage = Math.round(cfg.bossDamage + (bossEncounter - 1) * 4);
-        this.scoreValue = cfg.bossScore;
+      if (this.kind === 'zombotkin') {
+        const zCfg = NB.CONFIG.ZOMBOTKIN;
+        this.radius = this.isBoss ? zCfg.bossRadius : zCfg.radius;
+        if (this.isBoss) {
+          this.maxHp = Math.round(zCfg.bossBaseHp + (bossEncounter - 1) * zCfg.bossHpPerEncounter);
+          this.speed = Math.min(185, zCfg.bossBaseSpeed + (bossEncounter - 1) * 10);
+          this.damage = zCfg.contactDamage + 4;
+          this.spitDamage = zCfg.bossSpitDamage;
+          this.scoreValue = zCfg.bossScore;
+        } else {
+          this.maxHp = Math.round(zCfg.baseHp + (wave - 1) * zCfg.hpPerWave);
+          this.speed = Math.min(zCfg.maxSpeed, zCfg.baseSpeed + (wave - 1) * zCfg.speedPerWave + Math.random() * 12);
+          this.damage = zCfg.contactDamage;
+          this.spitDamage = zCfg.spitDamage;
+          this.scoreValue = zCfg.score;
+        }
+        this.spitCooldown = 1.0 + Math.random() * 0.9;
+        this.spitShotCount = 0;
       } else {
-        this.maxHp = Math.round(cfg.baseHp + (wave - 1) * cfg.hpPerWave);
-        this.speed = Math.min(cfg.maxSpeed, cfg.baseSpeed + (wave - 1) * cfg.speedPerWave + Math.random() * 16);
-        this.damage = Math.round(cfg.baseDamage + (wave - 1) * cfg.damagePerWave);
-        this.scoreValue = cfg.score;
+        const cfg = NB.CONFIG.ENEMY;
+        this.radius = this.isBoss ? cfg.bossRadius : cfg.radius;
+        if (this.isBoss) {
+          this.maxHp = Math.round(cfg.bossBaseHp + (bossEncounter - 1) * cfg.bossHpPerEncounter);
+          this.speed = Math.min(230, cfg.bossBaseSpeed + (bossEncounter - 1) * 12);
+          this.damage = Math.round(cfg.bossDamage + (bossEncounter - 1) * 3);
+          this.scoreValue = cfg.bossScore;
+        } else {
+          this.maxHp = Math.round(cfg.baseHp + (wave - 1) * cfg.hpPerWave);
+          this.speed = Math.min(cfg.maxSpeed, cfg.baseSpeed + (wave - 1) * cfg.speedPerWave + Math.random() * 16);
+          this.damage = Math.round(cfg.baseDamage + (wave - 1) * cfg.damagePerWave);
+          this.scoreValue = cfg.score;
+        }
       }
 
       this.hp = this.maxHp;
@@ -463,7 +524,7 @@
       this.knockVx = 0;
       this.knockVy = 0;
 
-      // Боксёрские выпады и серия рывков босса
+      // Боксёрские выпады / плевки Зомботькина
       this.state = 'chase';
       this.stateTimer = 0;
       this.lungeCooldown = 0.7 + Math.random() * 0.9;
@@ -541,6 +602,12 @@
         this.knockVx *= dampFear;
         this.knockVy *= dampFear;
         arena.resolveCircle(this);
+        return;
+      }
+
+      // Логика Зомботькина (держит дистанцию и плюётся жёлтой жидкостью)
+      if (this.kind === 'zombotkin') {
+        this._updateZombotkin(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY);
         return;
       }
 
@@ -633,7 +700,7 @@
         this.punchAnim = 1;
         this.attackCooldown = this.isBoss ? 0.62 : cfg.attackCooldown;
 
-        if (player.takeDamage(this.damage, this.x, this.y, game)) {
+        if (player.takeDamage(this.damage, this.x, this.y, game, this.kind)) {
           game.spawnText(
             (this.x + player.x) / 2,
             (this.y + player.y) / 2 - 18,
@@ -642,6 +709,112 @@
             20
           );
         }
+      }
+    }
+
+    _updateZombotkin(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY) {
+      const zCfg = NB.CONFIG.ZOMBOTKIN;
+      if (this.spitCooldown > 0) this.spitCooldown -= dt;
+
+      this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 8);
+
+      if (this.state === 'spit_windup') {
+        this.stateTimer -= dt;
+        this.x += this.knockVx * dt * 0.4;
+        this.y += this.knockVy * dt * 0.4;
+        if (this.stateTimer <= 0) {
+          this._fireSpit(player, game);
+          this.state = 'chase';
+          this.spitCooldown = this.isBoss ? 1.85 : zCfg.spitCooldown;
+        }
+      } else {
+        // Подходит на дистанцию плевка, а вблизи слегка смещается вбок
+        if (dist > zCfg.preferredDist) {
+          this.x += (nx * this.speed + this.knockVx) * dt;
+          this.y += (ny * this.speed + this.knockVy) * dt;
+        } else {
+          const sx = -ny * this.strafeSign * this.speed * 0.45;
+          const sy = nx * this.strafeSign * this.speed * 0.45;
+          this.x += (sx + this.knockVx) * dt;
+          this.y += (sy + this.knockVy) * dt;
+        }
+        this.walkTime += dt;
+
+        const maxRange = this.isBoss ? zCfg.spitRange + 120 : zCfg.spitRange;
+        if (dist <= maxRange && this.spitCooldown <= 0) {
+          this.state = 'spit_windup';
+          this.stateTimer = this.isBoss ? 0.34 : 0.4;
+        }
+      }
+
+      const damp = Math.exp(-9 * dt);
+      this.knockVx *= damp;
+      this.knockVy *= damp;
+      arena.resolveCircle(this);
+
+      // Обход препятствий
+      if (this.state === 'chase' && dist > zCfg.preferredDist) {
+        const moved = Math.hypot(this.x - prevX, this.y - prevY);
+        if (moved < this.speed * dt * 0.35) {
+          this.x += (-ny * this.strafeSign) * this.speed * dt * 0.85;
+          this.y += (nx * this.strafeSign) * this.speed * dt * 0.85;
+          arena.resolveCircle(this);
+        }
+      }
+
+      // Контактный урон в упор
+      const hitDist = Math.hypot(player.x - this.x, player.y - this.y);
+      if (hitDist <= this.radius + player.radius + 6 && this.attackCooldown <= 0) {
+        this.attackCooldown = 0.85;
+        if (player.takeDamage(this.damage, this.x, this.y, game, 'zombotkin')) {
+          game.spawnText((this.x + player.x) / 2, (this.y + player.y) / 2 - 18, 'КУСЬ!', '#a3e635', 19);
+        }
+      }
+    }
+
+    _fireSpit(player, game) {
+      const zCfg = NB.CONFIG.ZOMBOTKIN;
+      const baseAngle = Math.atan2(player.y - this.y, player.x - this.x);
+      const startX = this.x + Math.cos(baseAngle) * (this.radius + 6);
+      const startY = this.y + Math.sin(baseAngle) * (this.radius + 6);
+
+      NB.sound.playSpit();
+      this.spitShotCount += 1;
+
+      if (this.isBoss) {
+        // Босс-Зомботькин плюётся веером из 5 жёлтых сгустков и оставляет ядовитые лужи
+        const count = 5;
+        const spread = 0.72;
+        const dropsPuddle = this.spitShotCount % 2 === 1;
+        for (let i = 0; i < count; i++) {
+          const offset = ((i / (count - 1)) - 0.5) * spread;
+          const a = baseAngle + offset;
+          game.spits.push(new SpitProjectile(
+            startX,
+            startY,
+            a,
+            zCfg.spitSpeed * 1.08,
+            this.spitDamage,
+            10,
+            dropsPuddle && (i === 1 || i === 2 || i === 3)
+          ));
+        }
+      } else {
+        game.spits.push(new SpitProjectile(
+          startX,
+          startY,
+          baseAngle,
+          zCfg.spitSpeed,
+          this.spitDamage,
+          8,
+          false
+        ));
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const a = baseAngle + (Math.random() - 0.5) * 0.9;
+        const spd = 70 + Math.random() * 120;
+        game.spawnParticle(startX, startY, Math.cos(a) * spd, Math.sin(a) * spd, 3.2, '#fde047', 0.2);
       }
     }
 
@@ -1050,6 +1223,98 @@
     }
   }
 
+  // ===== ЖЁЛТЫЙ ПЛЕВОК ЗОМБОТЬКИНА И ТОКСИЧНАЯ ЛУЖА БОССА =====
+  class SpitProjectile {
+    constructor(x, y, angle, speed, damage, radius, dropsPuddle) {
+      this.x = x;
+      this.y = y;
+      this.prevX = x;
+      this.prevY = y;
+      this.angle = angle;
+      this.vx = Math.cos(angle) * speed;
+      this.vy = Math.sin(angle) * speed;
+      this.damage = damage;
+      this.radius = radius || 8;
+      this.dropsPuddle = Boolean(dropsPuddle);
+      this.life = 1.45;
+      this.dead = false;
+    }
+
+    update(dt, player, arena, game) {
+      this.prevX = this.x;
+      this.prevY = this.y;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.life -= dt;
+
+      if (Math.random() < 0.45) {
+        game.spawnParticle(this.x, this.y, (Math.random() - 0.5) * 35, (Math.random() - 0.5) * 35, 3, '#facc15', 0.18);
+      }
+
+      // Столкновение с препятствием/стеной
+      if (arena.hitTestPoint(this.x, this.y, this.radius * 0.7)) {
+        this.dead = true;
+        this._splash(this.prevX, this.prevY, game, false);
+        return;
+      }
+
+      // Попадание в игрока
+      const hitR = player.radius + this.radius;
+      if (distToSegmentSq(player.x, player.y, this.prevX, this.prevY, this.x, this.y) <= hitR * hitR) {
+        this.dead = true;
+        if (player.takeDamage(this.damage, this.prevX, this.prevY, game, 'zombotkin')) {
+          game.spawnText(player.x, player.y - 34, 'ФУ!!', '#fde047', 19);
+        }
+        this._splash(this.x, this.y, game, this.dropsPuddle);
+        return;
+      }
+
+      if (this.life <= 0) {
+        this.dead = true;
+        this._splash(this.x, this.y, game, this.dropsPuddle);
+      }
+    }
+
+    _splash(x, y, game, spawnPuddle) {
+      NB.sound.playAcidSplash();
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 130;
+        game.spawnParticle(x, y, Math.cos(a) * spd, Math.sin(a) * spd, 3.5 + Math.random() * 2.5, i % 2 === 0 ? '#facc15' : '#a3e635', 0.28);
+      }
+      if (spawnPuddle && game.puddles.length < 10) {
+        game.puddles.push(new ToxicPuddle(x, y));
+      }
+    }
+  }
+
+  class ToxicPuddle {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+      this.radius = 56;
+      this.life = 6.2;
+      this.rot = Math.random() * Math.PI;
+      this.seed = Math.random() * 10;
+      this.dead = false;
+    }
+
+    update(dt, player, game) {
+      this.life -= dt;
+      if (this.life <= 0) {
+        this.dead = true;
+        return;
+      }
+      if (player.dashTimer > 0) return;
+      const dist = Math.hypot(player.x - this.x, player.y - this.y);
+      if (dist <= this.radius + player.radius * 0.45) {
+        if (player.takeDamage(NB.CONFIG.ZOMBOTKIN.bossPuddleDamage, this.x, this.y, game, 'zombotkin')) {
+          NB.sound.playAcidSplash();
+        }
+      }
+    }
+  }
+
   NB.Entities = {
     Player: Player,
     Bullet: Bullet,
@@ -1060,6 +1325,9 @@
     Pickup: Pickup,
     PieProjectile: PieProjectile,
     BmwCar: BmwCar,
-    ScreamWave: ScreamWave
+    ScreamWave: ScreamWave,
+    SpitProjectile: SpitProjectile,
+    ToxicPuddle: ToxicPuddle,
+    distToSegmentSq: distToSegmentSq
   };
 })(window.NightBrawl = window.NightBrawl || {});

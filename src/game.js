@@ -24,6 +24,9 @@
       this.pies = [];
       this.bmwCars = [];
       this.screamWaves = [];
+      this.spits = [];
+      this.puddles = [];
+      this.lastKillerKind = 'boris';
 
       this.camera = { x: 0, y: 0, shake: 0, shakeX: 0, shakeY: 0 };
       this.zoom = 1;
@@ -237,7 +240,7 @@
       const reloadBtn = document.getElementById('btn-mobile-reload');
       const ultBtn = document.getElementById('btn-mobile-ult');
       const mobileLayer = document.getElementById('mobile-controls');
-      const maxRadius = 34;
+      const maxRadius = 40;
 
       // Блокируем double-tap zoom и pinch-zoom на мобильных (включая iOS Safari и Telegram WebView)
       document.addEventListener('dblclick', function (e) {
@@ -434,6 +437,9 @@
       this.pies = [];
       this.bmwCars = [];
       this.screamWaves = [];
+      this.spits = [];
+      this.puddles = [];
+      this.lastKillerKind = 'boris';
 
       this.score = 0;
       this.kills = 0;
@@ -472,16 +478,24 @@
 
       if (isBossWave) {
         this.bossEncounter += 1;
-        this._spawnEnemy(true);
+        // 3-я, 9-я, 15-я — Босс-Борис; 6-я, 12-я, 18-я — Босс-Зомботькин!
+        const isZombotkinBoss = this.wave % 6 === 0;
+        const bossKind = isZombotkinBoss ? 'zombotkin' : 'boris';
+        this._spawnEnemy(true, bossKind);
         NB.sound.playBossWarning();
-        this.ui.showBanner('ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!', true);
+        this.ui.showBanner(
+          isZombotkinBoss
+            ? '☣ ВОЛНА ' + this.wave + ' — БОСС-ЗОМБОТЬКИН!'
+            : '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!',
+          true
+        );
       } else {
         NB.sound.playWaveStart();
         this.ui.showBanner('ВОЛНА ' + this.wave, false);
       }
     }
 
-    _spawnEnemy(isBoss) {
+    _spawnEnemy(isBoss, forcedKind) {
       const margin = this.arena.wall + 40;
       const W = this.arena.width;
       const H = this.arena.height;
@@ -513,7 +527,19 @@
         }
       }
 
-      const enemy = new NB.Entities.Enemy(sx, sy, this.wave, isBoss, this.bossEncounter);
+      let kind = forcedKind || 'boris';
+      if (!isBoss && !forcedKind && this.wave >= NB.CONFIG.ZOMBOTKIN.minWave) {
+        let zCount = 0;
+        for (let i = 0; i < this.enemies.length; i++) {
+          if (this.enemies[i].kind === 'zombotkin' && !this.enemies[i].isBoss) zCount += 1;
+        }
+        const maxZombies = Math.max(1, Math.floor((8 + this.wave * 2) * 0.25));
+        if (zCount < maxZombies && Math.random() < NB.CONFIG.ZOMBOTKIN.spawnChance) {
+          kind = 'zombotkin';
+        }
+      }
+
+      const enemy = new NB.Entities.Enemy(sx, sy, this.wave, isBoss, this.bossEncounter, kind);
       this.enemies.push(enemy);
     }
 
@@ -678,7 +704,8 @@
         wave: this.wave,
         kills: this.kills,
         isNewRecord: isNewRecord,
-        charCfg: this.player.cfg
+        charCfg: this.player.cfg,
+        killerKind: this.lastKillerKind
       });
     }
 
@@ -764,7 +791,8 @@
         }
       }
 
-      // Обновление пуль и попаданий по Борисам
+      // Обновление пуль и попаданий по врагам (проверка по отрезку prev->curr исключает пролёты сквозь модельки)
+      const distSegSq = NB.Entities.distToSegmentSq;
       for (let i = this.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets[i];
         b.update(dt, this.arena, this);
@@ -772,12 +800,10 @@
           for (let j = 0; j < this.enemies.length; j++) {
             const e = this.enemies[j];
             if (e.dead) continue;
-            const dx = b.x - e.x;
-            const dy = b.y - e.y;
-            const hitR = e.radius + b.radius + 3;
-            if (dx * dx + dy * dy <= hitR * hitR) {
+            const hitR = e.radius + b.radius + 4;
+            if (distSegSq(e.x, e.y, b.prevX, b.prevY, b.x, b.y) <= hitR * hitR) {
               const spd = Math.hypot(b.vx, b.vy) || 1;
-              e.takeDamage(b.damage, b.knockback, b.vx / spd, b.vy / spd, b.isCrit, this);
+              e.takeDamage(b.damage, b.knockback, b.vx / spd, b.vy / spd, b.isCrit, this, false);
               b.dead = true;
               break;
             }
@@ -786,7 +812,7 @@
         if (b.dead) this.bullets.splice(i, 1);
       }
 
-      // Обновление Борисов и их взаимное расталкивание
+      // Обновление врагов и их физическое разделение с игроком и друг с другом
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
         if (e.dead) {
@@ -794,6 +820,28 @@
           continue;
         }
         e.update(dt, this.player, this.arena, this);
+      }
+
+      // Не даём врагам залезать внутрь модельки игрока (кроме момента рывка dash)
+      if (this.player.dashTimer <= 0) {
+        for (let i = 0; i < this.enemies.length; i++) {
+          const e = this.enemies[i];
+          const dx = e.x - this.player.x;
+          const dy = e.y - this.player.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = this.player.radius + e.radius;
+          if (dist < minD) {
+            const nx = dist > 0.01 ? dx / dist : 1;
+            const ny = dist > 0.01 ? dy / dist : 0;
+            const overlap = minD - dist;
+            e.x += nx * overlap * 0.78;
+            e.y += ny * overlap * 0.78;
+            this.player.x -= nx * overlap * 0.22;
+            this.player.y -= ny * overlap * 0.22;
+            this.arena.resolveCircle(e);
+            this.arena.resolveCircle(this.player);
+          }
+        }
       }
 
       for (let i = 0; i < this.enemies.length; i++) {
@@ -853,6 +901,17 @@
         if (this.screamWaves[i].dead) this.screamWaves.splice(i, 1);
       }
 
+      // Жёлтые плевки Зомботькина и токсичные лужи Босса-Зомботькина
+      for (let i = this.spits.length - 1; i >= 0; i--) {
+        this.spits[i].update(dt, this.player, this.arena, this);
+        if (this.spits[i].dead) this.spits.splice(i, 1);
+      }
+
+      for (let i = this.puddles.length - 1; i >= 0; i--) {
+        this.puddles[i].update(dt, this.player, this);
+        if (this.puddles[i].dead) this.puddles.splice(i, 1);
+      }
+
       if (this.player.hp <= 0) {
         this._triggerGameOver();
         return;
@@ -902,15 +961,22 @@
       const lightExtras = {
         bmwCars: this.bmwCars,
         pies: this.pies,
-        screamWaves: this.screamWaves
+        screamWaves: this.screamWaves,
+        spits: this.spits,
+        puddles: this.puddles
       };
+
+      // 2.2. Токсичные жёлтые лужи Босса-Зомботькина
+      for (let i = 0; i < this.puddles.length; i++) {
+        NB.Sprites.drawToxicPuddle(ctx, this.puddles[i], this.time);
+      }
 
       // 2.5. Звуковые волны крика Паши
       for (let i = 0; i < this.screamWaves.length; i++) {
         NB.Sprites.drawScreamWave(ctx, this.screamWaves[i]);
       }
 
-      // 3. Борисы (скрыты за пределами света)
+      // 3. Враги: Борисы и Зомботькины (скрыты за пределами света)
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         const vis = this.lighting.getVisibility(e.x, e.y, this.player, this.arena.lamps, this.time, lightExtras);
@@ -918,7 +984,11 @@
           ctx.save();
           ctx.translate(e.x, e.y);
           ctx.rotate(e.angle);
-          NB.Sprites.drawBoris(ctx, e, vis);
+          if (e.kind === 'zombotkin') {
+            NB.Sprites.drawZombotkin(ctx, e, vis);
+          } else {
+            NB.Sprites.drawBoris(ctx, e, vis);
+          }
           ctx.restore();
 
           if (!e.isBoss && e.hp < e.maxHp && vis > 0.3) {
@@ -933,9 +1003,12 @@
       // 5. Препятствия (машины, ящики, столбы)
       this.arena.drawObstacles(ctx);
 
-      // 5.5. Пирожки Андрея и три BMW E60 братвы Лёхи
+      // 5.5. Пирожки Андрея, жёлтые плевки и три BMW E60 братвы Лёхи
       for (let i = 0; i < this.pies.length; i++) {
         NB.Sprites.drawPie(ctx, this.pies[i]);
+      }
+      for (let i = 0; i < this.spits.length; i++) {
+        NB.Sprites.drawSpitProjectile(ctx, this.spits[i]);
       }
       for (let i = 0; i < this.bmwCars.length; i++) {
         if (this.bmwCars[i].delay <= 0) {

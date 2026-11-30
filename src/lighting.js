@@ -110,6 +110,8 @@
       const bmwCars = (extras && extras.bmwCars) || [];
       const pies = (extras && extras.pies) || [];
       const screamWaves = (extras && extras.screamWaves) || [];
+      const spits = (extras && extras.spits) || [];
+      const puddles = (extras && extras.puddles) || [];
 
       const px = (player.x - camera.x) * z;
       const py = (player.y - camera.y) * z;
@@ -254,6 +256,33 @@
         ctx.fill();
       }
 
+      for (let i = 0; i < spits.length; i++) {
+        const sp = spits[i];
+        const sx = (sp.x - camera.x) * z;
+        const sy = (sp.y - camera.y) * z;
+        const sGrad = ctx.createRadialGradient(sx, sy, 2 * z, sx, sy, 52 * z);
+        sGrad.addColorStop(0, 'rgba(0,0,0,0.82)');
+        sGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sGrad;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 52 * z, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < puddles.length; i++) {
+        const pd = puddles[i];
+        const pxP = (pd.x - camera.x) * z;
+        const pyP = (pd.y - camera.y) * z;
+        const pr = (pd.radius + 36) * z;
+        const pGrad = ctx.createRadialGradient(pxP, pyP, 6 * z, pxP, pyP, pr);
+        pGrad.addColorStop(0, 'rgba(0,0,0,0.72)');
+        pGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.arc(pxP, pyP, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Накладываем маску темноты на основной холст
       mainCtx.save();
       mainCtx.drawImage(this.canvas, 0, 0);
@@ -304,8 +333,8 @@
         mainCtx.fill();
       }
 
-      // Зловещее красное свечение Босса поверх темноты
-      const bossGlowR = 105 * z;
+      // Зловещее свечение Босса поверх темноты (красное у Бориса, ядовито-жёлтое у Зомботькина)
+      const bossGlowR = 112 * z;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         if (!e.isBoss) continue;
@@ -313,11 +342,30 @@
         const by = (e.y - camera.y) * z;
         const pulse = 0.28 + Math.sin(time * 7) * 0.1;
         const rGrad = mainCtx.createRadialGradient(bx, by, 8 * z, bx, by, bossGlowR);
-        rGrad.addColorStop(0, 'rgba(239, 68, 68, ' + pulse + ')');
-        rGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        if (e.kind === 'zombotkin') {
+          rGrad.addColorStop(0, 'rgba(250, 204, 21, ' + (pulse * 1.1) + ')');
+          rGrad.addColorStop(1, 'rgba(163, 230, 53, 0)');
+        } else {
+          rGrad.addColorStop(0, 'rgba(239, 68, 68, ' + pulse + ')');
+          rGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        }
         mainCtx.fillStyle = rGrad;
         mainCtx.beginPath();
         mainCtx.arc(bx, by, bossGlowR, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      // Светящиеся жёлтые плевки Зомботькина поверх темноты
+      for (let i = 0; i < spits.length; i++) {
+        const sp = spits[i];
+        const sx = (sp.x - camera.x) * z;
+        const sy = (sp.y - camera.y) * z;
+        const gGrad = mainCtx.createRadialGradient(sx, sy, 2 * z, sx, sy, 42 * z);
+        gGrad.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+        gGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        mainCtx.fillStyle = gGrad;
+        mainCtx.beginPath();
+        mainCtx.arc(sx, sy, 42 * z, 0, Math.PI * 2);
         mainCtx.fill();
       }
 

@@ -37,6 +37,7 @@
         scoreNum: document.getElementById('score-num'),
 
         bossBar: document.getElementById('boss-bar'),
+        bossTitle: document.getElementById('boss-title'),
         bossFill: document.getElementById('boss-fill'),
         bossHpText: document.getElementById('boss-hp-text'),
         bossAvatar: document.getElementById('boss-avatar'),
@@ -58,6 +59,7 @@
         goKills: document.getElementById('go-kills'),
         goRecordBadge: document.getElementById('go-record-badge'),
         goBorisAvatar: document.getElementById('go-boris-avatar'),
+        goSub: document.getElementById('go-sub'),
         btnRetry: document.getElementById('btn-retry'),
         btnChangeChar: document.getElementById('btn-change-char')
       };
@@ -218,6 +220,16 @@
       this.el.goWave.textContent = String(summary.wave);
       this.el.goKills.textContent = String(summary.kills);
       this.el.goRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
+
+      const isZombotkin = summary.killerKind === 'zombotkin';
+      if (this.el.goBorisAvatar) {
+        this.el.goBorisAvatar.src = isZombotkin ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait;
+      }
+      if (this.el.goSub) {
+        this.el.goSub.textContent = isZombotkin
+          ? 'Зомботькин заплевал тебя в темноте.'
+          : 'Боксёр Борис отправил тебя в темноту.';
+      }
       this.updateHighScore(summary.highScore);
     }
 
@@ -331,9 +343,21 @@
         this._lastBuffsHtml = buffsHtml;
       }
 
-      // Полоска Босса-Бориса
+      // Полоска Босса (Босс-Борис или Босс-Зомботькин)
       if (activeBoss) {
+        const isZBoss = activeBoss.kind === 'zombotkin';
         this.el.bossBar.classList.remove('hidden');
+        this.el.bossBar.classList.toggle('zombotkin', isZBoss);
+        if (this.el.bossTitle) {
+          this.el.bossTitle.textContent = isZBoss ? '☣ БОСС-ЗОМБОТЬКИН' : '🥊 БОСС-БОРИС';
+        }
+        if (this.el.bossAvatar) {
+          const targetSrc = isZBoss ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait;
+          if (this._lastBossAvatar !== targetSrc) {
+            this.el.bossAvatar.src = targetSrc;
+            this._lastBossAvatar = targetSrc;
+          }
+        }
         const br = Math.max(0, Math.min(1, activeBoss.hp / activeBoss.maxHp));
         this.el.bossFill.style.width = (br * 100).toFixed(1) + '%';
         this.el.bossHpText.textContent = Math.ceil(activeBoss.hp) + ' / ' + activeBoss.maxHp;

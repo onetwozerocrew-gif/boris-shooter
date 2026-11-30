@@ -279,6 +279,19 @@
       this._playTone('sine', 240, 880, 0.075, 0.2);
       this._playNoise(0.09, 'highpass', 1400, 3200, 0.22, 0.03);
     }
+
+    playSpit() {
+      if (!this._canPlay()) return;
+      // Влажный токсичный плевок Зомботькина
+      this._playNoise(0.14, 'bandpass', 1400, 520, 0.2);
+      this._playTone('sine', 440, 160, 0.13, 0.14);
+    }
+
+    playAcidSplash() {
+      if (!this._canPlay()) return;
+      this._playNoise(0.18, 'highpass', 1900, 900, 0.16);
+      this._playTone('triangle', 260, 110, 0.14, 0.12);
+    }
   }
 
   NB.sound = new SoundEngine();
