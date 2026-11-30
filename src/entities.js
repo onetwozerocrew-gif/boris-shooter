@@ -107,12 +107,10 @@
         }
       }
 
-      // Прицеливание: правый стик на телефоне или курсор мыши на ПК
+      // Прицеливание: на телефоне быстрый поворот по левому стику, на ПК — по курсору мыши
       if (input.useTouch) {
-        if (input.aimActive) {
-          this.angle = input.aimAngle;
-        } else if (Math.hypot(mx, my) > 0.2) {
-          this.angle = lerpAngle(this.angle, Math.atan2(my, mx), dt * 6);
+        if (stickLen > 0.08) {
+          this.angle = lerpAngle(this.angle, Math.atan2(my, mx), dt * 18);
         }
       } else {
         const zoom = game.zoom || 1;
@@ -120,7 +118,7 @@
         const worldMouseY = input.mouseY / zoom + camera.y;
         this.angle = Math.atan2(worldMouseY - this.y, worldMouseX - this.x);
       }
-      this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * 15);
+      this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * (input.useTouch ? 24 : 15));
 
       const moveMag = Math.hypot(mx, my);
       const speedBoost = this.buffs.speed > 0 ? NB.CONFIG.PICKUPS.types.speed.multiplier : 1;

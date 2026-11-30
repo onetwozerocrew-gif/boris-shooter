@@ -55,8 +55,8 @@
       </div>
 
       <div class="controls-strip mobile-controls-hint">
-        <span><b>Левый стик</b> — бег</span>
-        <span><b>Правый стик</b> — фонарик и стрельба</span>
+        <span><b>Левый стик</b> — бег и поворот фонарика</span>
+        <span><b>Огонь</b> — выстрел / очередь</span>
         <span><b>⚡ / R</b> — рывок и перезарядка</span>
       </div>
     </div>
@@ -130,7 +130,7 @@
       </div>
     </div>
 
-    <!-- МОБИЛЬНОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ (DUAL-STICK, КАК В BRAWL STARS) -->
+    <!-- МОБИЛЬНОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ (ЛЕВЫЙ СТИК + КНОПКА ОГОНЬ) -->
     <div id="mobile-controls" class="mobile-controls">
       <div id="joy-left" class="joystick-zone left">
         <div class="joystick-base">
@@ -149,11 +149,14 @@
           <span class="touch-btn-label">R</span>
         </button>
 
-        <div id="joy-right" class="joystick-zone right">
-          <div class="joystick-base aim-base">
-            <div id="joy-right-knob" class="joystick-knob aim-knob"></div>
-          </div>
-        </div>
+        <button id="btn-mobile-fire" type="button" class="touch-action-btn fire-btn" aria-label="Стрелять">
+          <svg class="fire-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.4" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+          </svg>
+          <span class="touch-btn-label">ОГОНЬ</span>
+        </button>
       </div>
     </div>
   </section>

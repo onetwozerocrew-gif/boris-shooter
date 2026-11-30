@@ -48,17 +48,15 @@
         useTouch: this.isTouchDevice,
         moveX: 0,
         moveY: 0,
-        aimActive: false,
-        aimAngle: 0,
         touchFire: false
       };
 
       this._touchState = {
         leftId: null,
-        rightId: null,
+        fireId: null,
+        leftZone: document.getElementById('joy-left'),
         leftKnob: document.getElementById('joy-left-knob'),
-        rightKnob: document.getElementById('joy-right-knob'),
-        rightZone: document.getElementById('joy-right')
+        fireBtn: document.getElementById('btn-mobile-fire')
       };
 
       this.viewWidth = window.innerWidth;
@@ -96,19 +94,18 @@
 
     _resetTouchInput() {
       this._touchState.leftId = null;
-      this._touchState.rightId = null;
+      this._touchState.fireId = null;
       this.input.moveX = 0;
       this.input.moveY = 0;
-      this.input.aimActive = false;
       this.input.touchFire = false;
       if (this._touchState.leftKnob) {
         this._touchState.leftKnob.style.transform = 'translate(0px, 0px)';
       }
-      if (this._touchState.rightKnob) {
-        this._touchState.rightKnob.style.transform = 'translate(0px, 0px)';
+      if (this._touchState.leftZone) {
+        this._touchState.leftZone.classList.remove('active');
       }
-      if (this._touchState.rightZone) {
-        this._touchState.rightZone.classList.remove('firing');
+      if (this._touchState.fireBtn) {
+        this._touchState.fireBtn.classList.remove('firing');
       }
     }
 
@@ -223,14 +220,47 @@
 
     _bindTouchControls() {
       const self = this;
-      const leftZone = document.getElementById('joy-left');
-      const rightZone = document.getElementById('joy-right');
+      const leftZone = this._touchState.leftZone;
+      const leftKnob = this._touchState.leftKnob;
+      const fireBtn = this._touchState.fireBtn;
       const dashBtn = document.getElementById('btn-mobile-dash');
       const reloadBtn = document.getElementById('btn-mobile-reload');
+      const mobileLayer = document.getElementById('mobile-controls');
       const maxRadius = 44;
 
-      function updateStick(zoneEl, knobEl, clientX, clientY, isRight) {
-        const rect = zoneEl.getBoundingClientRect();
+      // Блокируем double-tap zoom и pinch-zoom на мобильных (включая iOS Safari и Telegram WebView)
+      document.addEventListener('dblclick', function (e) {
+        e.preventDefault();
+      }, { passive: false });
+
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (evName) {
+        document.addEventListener(evName, function (e) {
+          e.preventDefault();
+        }, { passive: false });
+      });
+
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', function (e) {
+        if (self.state !== 'playing') return;
+        const now = Date.now();
+        if (now - lastTouchEnd <= 320 && !e.target.closest('.btn-sound')) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, { passive: false });
+
+      [this.canvas, mobileLayer].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener('touchstart', function (e) {
+          if (self.state === 'playing') e.preventDefault();
+        }, { passive: false });
+        el.addEventListener('touchmove', function (e) {
+          if (self.state === 'playing') e.preventDefault();
+        }, { passive: false });
+      });
+
+      function updateLeftStick(clientX, clientY) {
+        const rect = leftZone.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
         let dx = clientX - cx;
@@ -242,47 +272,34 @@
           dy = (dy / dist) * maxRadius;
         }
 
-        knobEl.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
+        leftKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
 
-        const nx = dx / maxRadius;
-        const ny = dy / maxRadius;
         const mag = Math.min(1, dist / maxRadius);
-
-        if (!isRight) {
-          if (mag < 0.12) {
-            self.input.moveX = 0;
-            self.input.moveY = 0;
-          } else {
-            self.input.moveX = nx;
-            self.input.moveY = ny;
-          }
+        if (mag < 0.08) {
+          self.input.moveX = 0;
+          self.input.moveY = 0;
         } else {
-          if (mag > 0.1) {
-            self.input.aimActive = true;
-            self.input.aimAngle = Math.atan2(dy, dx);
-          }
-          // Схема Brawl Stars: сильное отклонение правого стика автоматически ведёт огонь
-          const shouldFire = mag > 0.35;
-          self.input.touchFire = shouldFire;
-          zoneEl.classList.toggle('firing', shouldFire);
+          self.input.moveX = dx / maxRadius;
+          self.input.moveY = dy / maxRadius;
         }
       }
 
-      if (leftZone && this._touchState.leftKnob) {
+      if (leftZone && leftKnob) {
         leftZone.addEventListener('pointerdown', function (e) {
           e.preventDefault();
           self._enableTouchMode();
           NB.sound.init();
           if (self._touchState.leftId !== null) return;
           self._touchState.leftId = e.pointerId;
+          leftZone.classList.add('active');
           try { leftZone.setPointerCapture(e.pointerId); } catch (err) {}
-          updateStick(leftZone, self._touchState.leftKnob, e.clientX, e.clientY, false);
+          updateLeftStick(e.clientX, e.clientY);
         });
 
         leftZone.addEventListener('pointermove', function (e) {
           if (e.pointerId !== self._touchState.leftId) return;
           e.preventDefault();
-          updateStick(leftZone, self._touchState.leftKnob, e.clientX, e.clientY, false);
+          updateLeftStick(e.clientX, e.clientY);
         });
 
         const endLeft = function (e) {
@@ -290,39 +307,37 @@
           self._touchState.leftId = null;
           self.input.moveX = 0;
           self.input.moveY = 0;
-          self._touchState.leftKnob.style.transform = 'translate(0px, 0px)';
+          leftZone.classList.remove('active');
+          leftKnob.style.transform = 'translate(0px, 0px)';
         };
         leftZone.addEventListener('pointerup', endLeft);
         leftZone.addEventListener('pointercancel', endLeft);
       }
 
-      if (rightZone && this._touchState.rightKnob) {
-        rightZone.addEventListener('pointerdown', function (e) {
+      // Кнопка «ОГОНЬ»: одно нажатие — мгновенный выстрел, удержание — непрерывная очередь
+      if (fireBtn) {
+        fireBtn.addEventListener('pointerdown', function (e) {
           e.preventDefault();
           self._enableTouchMode();
           NB.sound.init();
-          if (self._touchState.rightId !== null) return;
-          self._touchState.rightId = e.pointerId;
-          try { rightZone.setPointerCapture(e.pointerId); } catch (err) {}
-          updateStick(rightZone, self._touchState.rightKnob, e.clientX, e.clientY, true);
+          if (self._touchState.fireId !== null) return;
+          self._touchState.fireId = e.pointerId;
+          self.input.touchFire = true;
+          fireBtn.classList.add('firing');
+          try { fireBtn.setPointerCapture(e.pointerId); } catch (err) {}
+          if (self.state === 'playing' && self.player && !self.pausedForRotate) {
+            self.player.tryShoot(self);
+          }
         });
 
-        rightZone.addEventListener('pointermove', function (e) {
-          if (e.pointerId !== self._touchState.rightId) return;
-          e.preventDefault();
-          updateStick(rightZone, self._touchState.rightKnob, e.clientX, e.clientY, true);
-        });
-
-        const endRight = function (e) {
-          if (e.pointerId !== self._touchState.rightId) return;
-          self._touchState.rightId = null;
-          self.input.aimActive = false;
+        const endFire = function (e) {
+          if (e.pointerId !== self._touchState.fireId) return;
+          self._touchState.fireId = null;
           self.input.touchFire = false;
-          self._touchState.rightKnob.style.transform = 'translate(0px, 0px)';
-          rightZone.classList.remove('firing');
+          fireBtn.classList.remove('firing');
         };
-        rightZone.addEventListener('pointerup', endRight);
-        rightZone.addEventListener('pointercancel', endRight);
+        fireBtn.addEventListener('pointerup', endFire);
+        fireBtn.addEventListener('pointercancel', endFire);
       }
 
       if (dashBtn) {
@@ -613,8 +628,9 @@
 
       const targetCamX = this.player.x - worldW / 2 + lookX;
       const targetCamY = this.player.y - worldH / 2 + lookY;
-      this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 8);
-      this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * 8);
+      const camFollow = this.input.useTouch ? 12 : 8;
+      this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * camFollow);
+      this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * camFollow);
       this._clampCamera();
 
       // Тряска экрана (screen shake)

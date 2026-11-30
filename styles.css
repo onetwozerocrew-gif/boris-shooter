@@ -26,6 +26,7 @@ html, body {
   color: var(--text);
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   overscroll-behavior: none;
+  touch-action: manipulation;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -76,6 +77,7 @@ body.touch-mode.in-game {
   padding: 12px 26px;
   font-size: 18px;
   cursor: pointer;
+  touch-action: manipulation;
   box-shadow: 0 6px 0 var(--ink);
   transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
 }
@@ -409,7 +411,7 @@ body.touch-mode .mobile-controls-hint {
   color: var(--muted);
 }
 
-/* ===== МОБИЛЬНЫЕ ДЖОЙСТИКИ И КНОПКИ ===== */
+/* ===== МОБИЛЬНЫЕ ПРОЗРАЧНЫЕ КОНТРОЛЫ ===== */
 .mobile-controls {
   display: none;
   position: fixed;
@@ -441,17 +443,12 @@ body.touch-mode.in-game .mobile-controls {
 
 .mobile-right-cluster {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
+  right: max(16px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
-  width: 226px;
-  height: 186px;
+  width: 204px;
+  height: 188px;
   pointer-events: none;
-}
-
-.mobile-right-cluster .joystick-zone.right {
-  position: absolute;
-  right: 0;
-  bottom: 0;
+  touch-action: none;
 }
 
 .joystick-base {
@@ -459,40 +456,29 @@ body.touch-mode.in-game .mobile-controls {
   width: 118px;
   height: 118px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.52);
-  border: 3.5px solid rgba(248, 250, 252, 0.35);
-  box-shadow: 0 4px 0 rgba(9, 11, 18, 0.75), inset 0 0 18px rgba(0, 0, 0, 0.45);
+  background: rgba(15, 23, 42, 0.22);
+  border: 2.5px solid rgba(248, 250, 252, 0.34);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
-.joystick-base.aim-base {
-  border-color: rgba(250, 204, 21, 0.45);
-}
-
-.joystick-zone.firing .joystick-base.aim-base {
-  border-color: #f97316;
-  box-shadow: 0 4px 0 rgba(9, 11, 18, 0.8), 0 0 22px rgba(249, 115, 22, 0.55);
+.joystick-zone.active .joystick-base {
+  background: rgba(15, 23, 42, 0.34);
+  border-color: rgba(248, 250, 252, 0.56);
 }
 
 .joystick-knob {
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f8fafc 0%, #94a3b8 100%);
-  border: 3.5px solid var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
+  background: rgba(248, 250, 252, 0.42);
+  border: 2.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   transform: translate(0px, 0px);
   will-change: transform;
-}
-
-.joystick-knob.aim-knob {
-  background: radial-gradient(circle at 35% 30%, #fef08a 0%, #f59e0b 100%);
-}
-
-.joystick-zone.firing .joystick-knob.aim-knob {
-  background: radial-gradient(circle at 35% 30%, #fef08a 0%, #ef4444 100%);
 }
 
 .touch-action-btn {
@@ -504,45 +490,71 @@ body.touch-mode.in-game .mobile-controls {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  border: 3.5px solid var(--ink);
-  box-shadow: 0 5px 0 var(--ink);
-  color: #ffffff;
+  border: 2.5px solid rgba(255, 255, 255, 0.48);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+  color: rgba(255, 255, 255, 0.92);
   font-family: "Arial Black", "Trebuchet MS", sans-serif;
-  text-shadow: 0 2px 0 var(--ink);
+  text-shadow: 0 1.5px 2px rgba(9, 11, 18, 0.75);
   cursor: pointer;
-  transition: transform 0.08s ease, opacity 0.15s ease;
+  opacity: 0.48;
+  transition: transform 0.08s ease, opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
-.touch-action-btn:active {
-  transform: scale(0.92);
+.touch-action-btn:active,
+.touch-action-btn.firing {
+  transform: scale(0.93);
+  opacity: 0.84;
+}
+
+.touch-action-btn.fire-btn {
+  right: 6px;
+  bottom: 8px;
+  width: 100px;
+  height: 100px;
+  background: rgba(239, 68, 68, 0.58);
+  border-color: rgba(254, 202, 202, 0.72);
+}
+
+.touch-action-btn.fire-btn.firing {
+  background: rgba(249, 115, 22, 0.82);
+  border-color: #fef08a;
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.55);
+}
+
+.fire-icon {
+  width: 34px;
+  height: 34px;
+  display: block;
 }
 
 .touch-action-btn.dash-btn {
-  left: 0;
-  bottom: 22px;
-  width: 72px;
-  height: 72px;
-  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  right: 118px;
+  bottom: 16px;
+  width: 70px;
+  height: 70px;
+  background: rgba(14, 165, 233, 0.52);
+  border-color: rgba(186, 230, 253, 0.65);
 }
 
 .touch-action-btn.dash-btn:not(.ready) {
-  background: #334155;
-  opacity: 0.72;
+  background: rgba(51, 65, 85, 0.42);
+  border-color: rgba(148, 163, 184, 0.35);
+  opacity: 0.38;
 }
 
 .touch-action-btn.reload-btn {
-  left: 44px;
-  top: 0;
+  right: 24px;
+  bottom: 120px;
   width: 58px;
   height: 58px;
-  background: linear-gradient(180deg, #fde047 0%, #d97706 100%);
-  color: var(--ink);
-  text-shadow: none;
+  background: rgba(245, 158, 11, 0.52);
+  border-color: rgba(254, 240, 138, 0.68);
 }
 
 .touch-action-btn.reload-btn.reloading {
-  background: #475569;
+  background: rgba(71, 85, 105, 0.55);
   color: #fde047;
+  opacity: 0.65;
 }
 
 .touch-btn-icon {
