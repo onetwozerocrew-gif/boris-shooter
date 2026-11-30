@@ -1,0 +1,252 @@
+(function (NB) {
+  'use strict';
+
+  function angleDiff(a, b) {
+    let d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  // Система густой темноты и динамического освещения (конус фонарика + круг света + вспышки выстрелов)
+  class LightingSystem {
+    constructor() {
+      this.canvas = document.createElement('canvas');
+      this.ctx = this.canvas.getContext('2d');
+      this.width = 1;
+      this.height = 1;
+    }
+
+    resize(w, h) {
+      if (this.width !== w || this.height !== h) {
+        this.width = Math.max(1, Math.floor(w));
+        this.height = Math.max(1, Math.floor(h));
+        this.canvas.width = this.width;
+        this.canvas.height = this.height;
+      }
+    }
+
+    // Оценка освещённости точки в мире (0..1), чтобы враги в темноте оставались скрытыми
+    getVisibility(x, y, player, lamps, time) {
+      const cfg = NB.CONFIG.LIGHTING;
+      const boosted = player.buffs.superLight > 0;
+      const haloR = boosted ? cfg.boostHaloRadius : cfg.playerHaloRadius;
+      const coneLen = boosted ? cfg.boostConeLength : cfg.coneLength;
+      const halfAngle = boosted ? cfg.boostConeHalfAngle : cfg.coneHalfAngle;
+
+      const dx = x - player.x;
+      const dy = y - player.y;
+      const dist = Math.hypot(dx, dy);
+
+      let vis = 0;
+
+      // 1. Ближний круг света вокруг игрока
+      if (dist < haloR) {
+        vis = Math.max(vis, 1 - Math.pow(dist / haloR, 1.55));
+      }
+
+      // 2. Конус фонарика
+      if (dist < coneLen) {
+        const ang = Math.atan2(dy, dx);
+        const diff = Math.abs(angleDiff(ang, player.lightAngle));
+        const softEdge = halfAngle + 0.16;
+        if (diff < softEdge) {
+          const distFactor = 1 - Math.pow(dist / coneLen, 1.4);
+          const angFactor = diff <= halfAngle ? 1 : 1 - (diff - halfAngle) / 0.16;
+          vis = Math.max(vis, distFactor * angFactor);
+        }
+      }
+
+      // 3. Вспышка выстрела освещает область вокруг ствола
+      if (player.muzzleTimer > 0) {
+        const md = Math.hypot(x - player.muzzleX, y - player.muzzleY);
+        const mRatio = player.muzzleTimer / cfg.muzzleDuration;
+        if (md < cfg.muzzleRadius) {
+          vis = Math.max(vis, (1 - md / cfg.muzzleRadius) * mRatio * 1.15);
+        }
+      }
+
+      // 4. Слабое мерцающее пятно у уличных столбов
+      if (lamps) {
+        for (let i = 0; i < lamps.length; i++) {
+          const l = lamps[i];
+          const ld = Math.hypot(x - l.x, y - l.y);
+          if (ld < 95) {
+            const flick = 0.45 + Math.sin(time * 5 + l.flickerSeed) * 0.15;
+            vis = Math.max(vis, (1 - ld / 95) * flick);
+          }
+        }
+      }
+
+      return Math.min(1, Math.max(0, vis));
+    }
+
+    render(mainCtx, camera, player, enemies, pickups, lamps, time, zoom) {
+      const cfg = NB.CONFIG.LIGHTING;
+      const ctx = this.ctx;
+      const W = this.width;
+      const H = this.height;
+      const z = zoom || 1;
+
+      const px = (player.x - camera.x) * z;
+      const py = (player.y - camera.y) * z;
+      const boosted = player.buffs.superLight > 0;
+      const coneLen = (boosted ? cfg.boostConeLength : cfg.coneLength) * z;
+      const halfAngle = boosted ? cfg.boostConeHalfAngle : cfg.coneHalfAngle;
+      const haloR = (boosted ? cfg.boostHaloRadius : cfg.playerHaloRadius) * z;
+
+      // Заливаем слой густой ночной темнотой
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(4, 7, 16, ' + cfg.darknessAlpha + ')';
+      ctx.fillRect(0, 0, W, H);
+
+      // Прорезаем свет в слое темноты
+      ctx.globalCompositeOperation = 'destination-out';
+
+      // 1. Мягкий круг света вокруг игрока
+      const haloGrad = ctx.createRadialGradient(px, py, 16 * z, px, py, haloR);
+      haloGrad.addColorStop(0, 'rgba(0,0,0,0.96)');
+      haloGrad.addColorStop(0.55, 'rgba(0,0,0,0.68)');
+      haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.arc(px, py, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2. Конус фонарика (внешний мягкий + внутренний яркий)
+      this._cutCone(ctx, px, py, player.lightAngle, coneLen, halfAngle + 0.14, 0.78, z);
+      this._cutCone(ctx, px, py, player.lightAngle, coneLen * 0.94, halfAngle * 0.86, 0.98, z);
+
+      // 3. Вспышка выстрела у ствола
+      if (player.muzzleTimer > 0) {
+        const mx = (player.muzzleX - camera.x) * z;
+        const my = (player.muzzleY - camera.y) * z;
+        const intensity = Math.min(1, player.muzzleTimer / cfg.muzzleDuration);
+        const rad = cfg.muzzleRadius * (0.7 + 0.3 * intensity) * z;
+        const mGrad = ctx.createRadialGradient(mx, my, 8 * z, mx, my, rad);
+        mGrad.addColorStop(0, 'rgba(0,0,0,' + (0.98 * intensity) + ')');
+        mGrad.addColorStop(0.5, 'rgba(0,0,0,' + (0.58 * intensity) + ')');
+        mGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mGrad;
+        ctx.beginPath();
+        ctx.arc(mx, my, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Слабое тусклое свечение у уличных фонарей
+      const lampR = 105 * z;
+      for (let i = 0; i < lamps.length; i++) {
+        const l = lamps[i];
+        const lx = (l.x - camera.x) * z;
+        const ly = (l.y - camera.y) * z;
+        if (lx < -lampR - 20 || lx > W + lampR + 20 || ly < -lampR - 20 || ly > H + lampR + 20) continue;
+        const flicker = 0.4 + Math.sin(time * 7 + l.flickerSeed) * 0.08 + (Math.sin(time * 23 + l.flickerSeed) > 0.94 ? -0.18 : 0);
+        const lGrad = ctx.createRadialGradient(lx, ly, 4 * z, lx, ly, lampR);
+        lGrad.addColorStop(0, 'rgba(0,0,0,' + Math.max(0.1, flicker) + ')');
+        lGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = lGrad;
+        ctx.beginPath();
+        ctx.arc(lx, ly, lampR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Небольшое свечение вокруг бонусов и красной ауры Босса-Бориса
+      const pickupR = 54 * z;
+      for (let i = 0; i < pickups.length; i++) {
+        const p = pickups[i];
+        const ix = (p.x - camera.x) * z;
+        const iy = (p.y - camera.y) * z;
+        const pGrad = ctx.createRadialGradient(ix, iy, 2 * z, ix, iy, pickupR);
+        pGrad.addColorStop(0, 'rgba(0,0,0,0.68)');
+        pGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.arc(ix, iy, pickupR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const bossR = 118 * z;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (!e.isBoss) continue;
+        const bx = (e.x - camera.x) * z;
+        const by = (e.y - camera.y) * z;
+        const bGrad = ctx.createRadialGradient(bx, by, 10 * z, bx, by, bossR);
+        bGrad.addColorStop(0, 'rgba(0,0,0,0.85)');
+        bGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = bGrad;
+        ctx.beginPath();
+        ctx.arc(bx, by, bossR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Накладываем маску темноты на основной холст
+      mainCtx.save();
+      mainCtx.drawImage(this.canvas, 0, 0);
+
+      // Тёплая дымка самого луча фонарика и оранжевый отблеск выстрела
+      mainCtx.globalCompositeOperation = 'screen';
+
+      const beamGrad = mainCtx.createRadialGradient(px, py, 10 * z, px, py, coneLen);
+      beamGrad.addColorStop(0, boosted ? 'rgba(254, 249, 195, 0.24)' : 'rgba(255, 246, 200, 0.16)');
+      beamGrad.addColorStop(0.65, boosted ? 'rgba(250, 204, 21, 0.1)' : 'rgba(253, 224, 71, 0.06)');
+      beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+
+      mainCtx.fillStyle = beamGrad;
+      mainCtx.beginPath();
+      mainCtx.moveTo(px, py);
+      mainCtx.arc(px, py, coneLen, player.lightAngle - halfAngle, player.lightAngle + halfAngle);
+      mainCtx.closePath();
+      mainCtx.fill();
+
+      if (player.muzzleTimer > 0) {
+        const mx = (player.muzzleX - camera.x) * z;
+        const my = (player.muzzleY - camera.y) * z;
+        const intensity = Math.min(1, player.muzzleTimer / cfg.muzzleDuration);
+        const fGrad = mainCtx.createRadialGradient(mx, my, 4 * z, mx, my, 170 * z);
+        fGrad.addColorStop(0, 'rgba(251, 146, 60, ' + (0.42 * intensity) + ')');
+        fGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        mainCtx.fillStyle = fGrad;
+        mainCtx.beginPath();
+        mainCtx.arc(mx, my, 170 * z, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      // Зловещее красное свечение Босса поверх темноты
+      const bossGlowR = 105 * z;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (!e.isBoss) continue;
+        const bx = (e.x - camera.x) * z;
+        const by = (e.y - camera.y) * z;
+        const pulse = 0.28 + Math.sin(time * 7) * 0.1;
+        const rGrad = mainCtx.createRadialGradient(bx, by, 8 * z, bx, by, bossGlowR);
+        rGrad.addColorStop(0, 'rgba(239, 68, 68, ' + pulse + ')');
+        rGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        mainCtx.fillStyle = rGrad;
+        mainCtx.beginPath();
+        mainCtx.arc(bx, by, bossGlowR, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      mainCtx.restore();
+    }
+
+    _cutCone(ctx, x, y, angle, length, halfAngle, alpha, z) {
+      const grad = ctx.createRadialGradient(x, y, 10 * z, x, y, length);
+      grad.addColorStop(0, 'rgba(0,0,0,' + alpha + ')');
+      grad.addColorStop(0.65, 'rgba(0,0,0,' + (alpha * 0.85) + ')');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(x, y, length, angle - halfAngle, angle + halfAngle);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  NB.LightingSystem = LightingSystem;
+})(window.NightBrawl = window.NightBrawl || {});

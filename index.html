@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#060812" />
+  <title>Ночной замес — Top-Down Шутер</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ЗАГЛУШКА ДЛЯ ВЕРТИКАЛЬНОЙ ОРИЕНТАЦИИ НА ТЕЛЕФОНЕ -->
+  <section id="rotate-overlay" class="rotate-overlay hidden" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-icon" aria-hidden="true">📱</div>
+      <h2 class="rotate-title">ПОВЕРНИ ТЕЛЕФОН</h2>
+      <p class="rotate-text">
+        «Ночной замес» на мобильных работает в горизонтальном режиме — так лучше видно луч фонарика и Борисов!
+      </p>
+    </div>
+  </section>
+
+  <!-- СТАРТОВЫЙ ЭКРАН ВЫБОРА ГЕРОЯ -->
+  <section id="menu-screen" class="overlay-screen">
+    <div class="menu-topbar">
+      <div class="record-chip">🏆 РЕКОРД: <span id="menu-highscore">0</span></div>
+      <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
+    </div>
+
+    <div class="menu-content">
+      <div class="title-block">
+        <div class="subtitle-pill">ВЫЖИВАНИЕ В ТЕМНОТЕ</div>
+        <h1 class="game-title">НОЧНОЙ ЗАМЕС</h1>
+        <p class="game-lead">
+          Держи луч фонарика наготове — из темноты уже бежит <strong>Боксёр Борис</strong> в красных перчатках!
+        </p>
+      </div>
+
+      <div id="character-cards" class="character-cards"></div>
+
+      <div class="menu-actions">
+        <button id="btn-play" type="button" class="comic-btn primary play-btn">В БОЙ!</button>
+      </div>
+
+      <div class="controls-strip desktop-controls">
+        <span><b>WASD / Стрелки</b> — шаг</span>
+        <span><b>Мышь</b> — фонарик и прицел</span>
+        <span><b>ЛКМ</b> — стрельба</span>
+        <span><b>R</b> — перезарядка</span>
+        <span><b>Пробел / Shift</b> — рывок</span>
+      </div>
+
+      <div class="controls-strip mobile-controls-hint">
+        <span><b>Левый стик</b> — бег</span>
+        <span><b>Правый стик</b> — фонарик и стрельба</span>
+        <span><b>⚡ / R</b> — рывок и перезарядка</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ИГРОВОЙ HUD -->
+  <section id="hud" class="hud hidden">
+    <!-- Верхняя панель: волна, счёт, звук -->
+    <div class="hud-top">
+      <div class="hud-pill wave-pill">
+        <span class="pill-label">ВОЛНА</span>
+        <span id="wave-num" class="pill-value">1</span>
+        <span class="pill-sub">Борисов: <b id="enemies-left">0</b></span>
+      </div>
+
+      <!-- Полоска Босса-Бориса -->
+      <div id="boss-bar" class="boss-bar hidden">
+        <img id="boss-avatar" class="boss-avatar" alt="Босс-Борис" />
+        <div class="boss-bar-info">
+          <div class="boss-bar-header">
+            <span class="boss-title">🥊 БОСС-БОРИС</span>
+            <span id="boss-hp-text" class="boss-hp-text">500 / 500</span>
+          </div>
+          <div class="bar-track boss-track">
+            <div id="boss-fill" class="bar-fill boss-fill" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="hud-pill score-pill">
+          <span class="pill-label">СЧЁТ</span>
+          <span id="score-num" class="pill-value">0</span>
+        </div>
+        <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
+      </div>
+    </div>
+
+    <!-- Баннер новой волны / босса -->
+    <div id="wave-banner" class="wave-banner hidden">ВОЛНА 1</div>
+
+    <!-- Активные временные бонусы -->
+    <div id="buffs-bar" class="buffs-bar"></div>
+
+    <!-- Нижняя панель: герой, HP, патроны, рывок -->
+    <div class="hud-bottom">
+      <div class="hud-hero-card">
+        <img id="hud-avatar" class="hud-avatar" alt="Герой" />
+        <div class="hud-hero-stats">
+          <div class="hud-hero-row">
+            <span id="hud-name" class="hud-name">Андрей</span>
+            <span id="hud-weapon" class="hud-weapon">Помповый дробовик</span>
+          </div>
+          <div class="bar-track hp-track">
+            <div id="hp-fill" class="bar-fill hp-fill" style="width:100%"></div>
+            <span id="hp-text" class="bar-text">150 / 150</span>
+          </div>
+          <div class="bar-track dash-track">
+            <div id="dash-fill" class="bar-fill dash-fill ready" style="width:100%"></div>
+            <span id="dash-text" class="bar-text small">РЫВОК ГОТОВ [ПРОБЕЛ]</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-ammo-card">
+        <div class="ammo-label">ПАТРОНЫ <span class="ammo-hint">[R]</span></div>
+        <div id="ammo-text" class="ammo-value">6 / 6</div>
+        <div id="reload-bar-wrap" class="bar-track reload-track hidden">
+          <div id="reload-fill" class="bar-fill reload-fill" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОБИЛЬНОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ (DUAL-STICK, КАК В BRAWL STARS) -->
+    <div id="mobile-controls" class="mobile-controls">
+      <div id="joy-left" class="joystick-zone left">
+        <div class="joystick-base">
+          <div id="joy-left-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="mobile-right-cluster">
+        <button id="btn-mobile-dash" type="button" class="touch-action-btn dash-btn ready" aria-label="Рывок">
+          <span class="touch-btn-icon">⚡</span>
+          <span id="mobile-dash-label" class="touch-btn-label">РЫВОК</span>
+        </button>
+
+        <button id="btn-mobile-reload" type="button" class="touch-action-btn reload-btn" aria-label="Перезарядка">
+          <span class="touch-btn-icon">↻</span>
+          <span class="touch-btn-label">R</span>
+        </button>
+
+        <div id="joy-right" class="joystick-zone right">
+          <div class="joystick-base aim-base">
+            <div id="joy-right-knob" class="joystick-knob aim-knob"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ЭКРАН ПОРАЖЕНИЯ (GAME OVER) -->
+  <section id="gameover-screen" class="overlay-screen hidden">
+    <div class="gameover-card">
+      <div id="go-record-badge" class="new-record-badge hidden">★ НОВЫЙ РЕКОРД! ★</div>
+      <div class="gameover-header">
+        <img id="go-boris-avatar" class="go-boris-avatar" alt="Боксёр Борис" />
+        <div>
+          <h2 class="gameover-title">НОКАУТ!</h2>
+          <p class="gameover-sub">Боксёр Борис отправил тебя в темноту.</p>
+        </div>
+      </div>
+
+      <div class="gameover-stats">
+        <div class="go-stat">
+          <span class="go-stat-label">ИТОГОВЫЙ СЧЁТ</span>
+          <span id="go-score" class="go-stat-val accent">0</span>
+        </div>
+        <div class="go-stat">
+          <span class="go-stat-label">РЕКОРД</span>
+          <span id="go-best" class="go-stat-val gold">0</span>
+        </div>
+        <div class="go-stat">
+          <span class="go-stat-label">ВОЛНА</span>
+          <span id="go-wave" class="go-stat-val">1</span>
+        </div>
+        <div class="go-stat">
+          <span class="go-stat-label">БОРИСОВ ПОВЕРЖЕНО</span>
+          <span id="go-kills" class="go-stat-val">0</span>
+        </div>
+      </div>
+
+      <div class="gameover-actions">
+        <button id="btn-retry" type="button" class="comic-btn primary">РЕВАНШ</button>
+        <button id="btn-change-char" type="button" class="comic-btn secondary">СМЕНИТЬ ПЕРСОНАЖА</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
+  <script src="src/config.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/arena.js"></script>
+  <script src="src/lighting.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

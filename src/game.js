@@ -1,0 +1,936 @@
+(function (NB) {
+  'use strict';
+
+  // Основной игровой цикл, волны, камера, спавн Борисов, мультитач и рендер
+  class Game {
+    constructor(canvas, ui) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.ui = ui;
+
+      this.arena = new NB.Arena();
+      this.lighting = new NB.LightingSystem();
+
+      this.state = 'menu'; // 'menu' | 'playing' | 'gameover'
+      this.selectedCharId = 'andrey';
+
+      this.player = null;
+      this.bullets = [];
+      this.enemies = [];
+      this.shells = [];
+      this.particles = [];
+      this.texts = [];
+      this.pickups = [];
+
+      this.camera = { x: 0, y: 0, shake: 0, shakeX: 0, shakeY: 0 };
+      this.zoom = 1;
+      this.damageFlash = 0;
+      this.hitStopTimer = 0;
+
+      this.wave = 1;
+      this.bossEncounter = 0;
+      this.enemiesToSpawn = 0;
+      this.spawnTimer = 0;
+      this.wavePauseTimer = 0;
+      this.score = 0;
+      this.kills = 0;
+      this.time = 0;
+      this.highScore = this._loadHighScore();
+
+      this.isTouchDevice = this._detectTouchDevice();
+      this.pausedForRotate = false;
+
+      this.input = {
+        keys: { up: false, down: false, left: false, right: false },
+        mouseX: window.innerWidth / 2,
+        mouseY: window.innerHeight / 2,
+        mouseDown: false,
+        useTouch: this.isTouchDevice,
+        moveX: 0,
+        moveY: 0,
+        aimActive: false,
+        aimAngle: 0,
+        touchFire: false
+      };
+
+      this._touchState = {
+        leftId: null,
+        rightId: null,
+        leftKnob: document.getElementById('joy-left-knob'),
+        rightKnob: document.getElementById('joy-right-knob'),
+        rightZone: document.getElementById('joy-right')
+      };
+
+      this.viewWidth = window.innerWidth;
+      this.viewHeight = window.innerHeight;
+      this._lastFrame = 0;
+
+      if (this.isTouchDevice) {
+        document.body.classList.add('touch-mode');
+      }
+
+      this._bindEvents();
+      this._bindTouchControls();
+      this.resize();
+      this.ui.updateHighScore(this.highScore);
+      requestAnimationFrame(this._loop.bind(this));
+    }
+
+    _detectTouchDevice() {
+      if (window.location && window.location.search.indexOf('mobile=1') !== -1) {
+        return true;
+      }
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const smallTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.innerWidth, window.innerHeight) <= 950;
+      return Boolean(coarse || smallTouch);
+    }
+
+    _enableTouchMode() {
+      if (!this.isTouchDevice) {
+        this.isTouchDevice = true;
+        document.body.classList.add('touch-mode');
+        this.resize();
+      }
+      this.input.useTouch = true;
+    }
+
+    _resetTouchInput() {
+      this._touchState.leftId = null;
+      this._touchState.rightId = null;
+      this.input.moveX = 0;
+      this.input.moveY = 0;
+      this.input.aimActive = false;
+      this.input.touchFire = false;
+      if (this._touchState.leftKnob) {
+        this._touchState.leftKnob.style.transform = 'translate(0px, 0px)';
+      }
+      if (this._touchState.rightKnob) {
+        this._touchState.rightKnob.style.transform = 'translate(0px, 0px)';
+      }
+      if (this._touchState.rightZone) {
+        this._touchState.rightZone.classList.remove('firing');
+      }
+    }
+
+    _checkOrientation() {
+      // На мобильных игра работает только в горизонтальной ориентации
+      const needsRotate = this.isTouchDevice && this.viewHeight > this.viewWidth;
+      this.pausedForRotate = needsRotate;
+      this.ui.setRotateOverlay(needsRotate);
+      if (needsRotate) {
+        this._resetTouchInput();
+        this.input.mouseDown = false;
+      }
+    }
+
+    _loadHighScore() {
+      try {
+        const val = parseInt(localStorage.getItem(NB.CONFIG.STORAGE_KEY), 10);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (err) {
+        return 0;
+      }
+    }
+
+    _saveHighScore(val) {
+      try {
+        localStorage.setItem(NB.CONFIG.STORAGE_KEY, String(val));
+      } catch (err) {
+        // Игнорируем ограничения localStorage
+      }
+    }
+
+    _bindEvents() {
+      const self = this;
+
+      window.addEventListener('resize', function () {
+        self.resize();
+      });
+
+      window.addEventListener('orientationchange', function () {
+        setTimeout(function () { self.resize(); }, 80);
+      });
+
+      // Разблокировка Web Audio и включение тач-режима при первом касании
+      window.addEventListener('touchstart', function () {
+        self._enableTouchMode();
+        NB.sound.init();
+      }, { passive: true });
+
+      window.addEventListener('keydown', function (e) {
+        const code = e.code;
+        if (code === 'KeyW' || code === 'ArrowUp') self.input.keys.up = true;
+        if (code === 'KeyS' || code === 'ArrowDown') self.input.keys.down = true;
+        if (code === 'KeyA' || code === 'ArrowLeft') self.input.keys.left = true;
+        if (code === 'KeyD' || code === 'ArrowRight') self.input.keys.right = true;
+
+        if (self.state !== 'playing' || !self.player || self.pausedForRotate) return;
+
+        if (code === 'KeyR') {
+          self.player.startReload();
+        }
+        if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
+          e.preventDefault();
+          self.player.tryDash(self.input, self.arena, self);
+        }
+      });
+
+      window.addEventListener('keyup', function (e) {
+        const code = e.code;
+        if (code === 'KeyW' || code === 'ArrowUp') self.input.keys.up = false;
+        if (code === 'KeyS' || code === 'ArrowDown') self.input.keys.down = false;
+        if (code === 'KeyA' || code === 'ArrowLeft') self.input.keys.left = false;
+        if (code === 'KeyD' || code === 'ArrowRight') self.input.keys.right = false;
+      });
+
+      window.addEventListener('blur', function () {
+        self.input.keys.up = false;
+        self.input.keys.down = false;
+        self.input.keys.left = false;
+        self.input.keys.right = false;
+        self.input.mouseDown = false;
+        self._resetTouchInput();
+      });
+
+      this.canvas.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'mouse') {
+          self.input.useTouch = false;
+          const rect = self.canvas.getBoundingClientRect();
+          self.input.mouseX = e.clientX - rect.left;
+          self.input.mouseY = e.clientY - rect.top;
+        }
+      });
+
+      this.canvas.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        self.input.useTouch = false;
+        NB.sound.init();
+        if (self.state === 'playing' && !self.pausedForRotate) {
+          self.input.mouseDown = true;
+        }
+      });
+
+      window.addEventListener('pointerup', function (e) {
+        if (e.pointerType === 'mouse' && e.button === 0) {
+          self.input.mouseDown = false;
+        }
+      });
+
+      this.canvas.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+      });
+    }
+
+    _bindTouchControls() {
+      const self = this;
+      const leftZone = document.getElementById('joy-left');
+      const rightZone = document.getElementById('joy-right');
+      const dashBtn = document.getElementById('btn-mobile-dash');
+      const reloadBtn = document.getElementById('btn-mobile-reload');
+      const maxRadius = 44;
+
+      function updateStick(zoneEl, knobEl, clientX, clientY, isRight) {
+        const rect = zoneEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+
+        knobEl.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
+
+        const nx = dx / maxRadius;
+        const ny = dy / maxRadius;
+        const mag = Math.min(1, dist / maxRadius);
+
+        if (!isRight) {
+          if (mag < 0.12) {
+            self.input.moveX = 0;
+            self.input.moveY = 0;
+          } else {
+            self.input.moveX = nx;
+            self.input.moveY = ny;
+          }
+        } else {
+          if (mag > 0.1) {
+            self.input.aimActive = true;
+            self.input.aimAngle = Math.atan2(dy, dx);
+          }
+          // Схема Brawl Stars: сильное отклонение правого стика автоматически ведёт огонь
+          const shouldFire = mag > 0.35;
+          self.input.touchFire = shouldFire;
+          zoneEl.classList.toggle('firing', shouldFire);
+        }
+      }
+
+      if (leftZone && this._touchState.leftKnob) {
+        leftZone.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          self._enableTouchMode();
+          NB.sound.init();
+          if (self._touchState.leftId !== null) return;
+          self._touchState.leftId = e.pointerId;
+          try { leftZone.setPointerCapture(e.pointerId); } catch (err) {}
+          updateStick(leftZone, self._touchState.leftKnob, e.clientX, e.clientY, false);
+        });
+
+        leftZone.addEventListener('pointermove', function (e) {
+          if (e.pointerId !== self._touchState.leftId) return;
+          e.preventDefault();
+          updateStick(leftZone, self._touchState.leftKnob, e.clientX, e.clientY, false);
+        });
+
+        const endLeft = function (e) {
+          if (e.pointerId !== self._touchState.leftId) return;
+          self._touchState.leftId = null;
+          self.input.moveX = 0;
+          self.input.moveY = 0;
+          self._touchState.leftKnob.style.transform = 'translate(0px, 0px)';
+        };
+        leftZone.addEventListener('pointerup', endLeft);
+        leftZone.addEventListener('pointercancel', endLeft);
+      }
+
+      if (rightZone && this._touchState.rightKnob) {
+        rightZone.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          self._enableTouchMode();
+          NB.sound.init();
+          if (self._touchState.rightId !== null) return;
+          self._touchState.rightId = e.pointerId;
+          try { rightZone.setPointerCapture(e.pointerId); } catch (err) {}
+          updateStick(rightZone, self._touchState.rightKnob, e.clientX, e.clientY, true);
+        });
+
+        rightZone.addEventListener('pointermove', function (e) {
+          if (e.pointerId !== self._touchState.rightId) return;
+          e.preventDefault();
+          updateStick(rightZone, self._touchState.rightKnob, e.clientX, e.clientY, true);
+        });
+
+        const endRight = function (e) {
+          if (e.pointerId !== self._touchState.rightId) return;
+          self._touchState.rightId = null;
+          self.input.aimActive = false;
+          self.input.touchFire = false;
+          self._touchState.rightKnob.style.transform = 'translate(0px, 0px)';
+          rightZone.classList.remove('firing');
+        };
+        rightZone.addEventListener('pointerup', endRight);
+        rightZone.addEventListener('pointercancel', endRight);
+      }
+
+      if (dashBtn) {
+        dashBtn.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          self._enableTouchMode();
+          NB.sound.init();
+          if (self.state === 'playing' && self.player && !self.pausedForRotate) {
+            self.player.tryDash(self.input, self.arena, self);
+          }
+        });
+      }
+
+      if (reloadBtn) {
+        reloadBtn.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          self._enableTouchMode();
+          NB.sound.init();
+          if (self.state === 'playing' && self.player && !self.pausedForRotate) {
+            self.player.startReload();
+          }
+        });
+      }
+    }
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.viewWidth = window.innerWidth;
+      this.viewHeight = window.innerHeight;
+      this.canvas.width = Math.floor(this.viewWidth * dpr);
+      this.canvas.height = Math.floor(this.viewHeight * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.lighting.resize(this.viewWidth, this.viewHeight);
+
+      // На мобильных/низких экранах отдаляем камеру, чтобы сохранялся хороший обзор
+      if (this.isTouchDevice || this.viewHeight < 560) {
+        const z = Math.min(this.viewWidth / 1060, this.viewHeight / 600);
+        this.zoom = Math.max(0.62, Math.min(1, z));
+      } else {
+        this.zoom = 1;
+      }
+
+      this._checkOrientation();
+    }
+
+    startGame(charId) {
+      NB.sound.init();
+      this.selectedCharId = charId || this.selectedCharId;
+      this.arena.resetDecals();
+
+      // Пробуем зафиксировать горизонтальную ориентацию, если браузер поддерживает
+      if (this.isTouchDevice && screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(function () {});
+      }
+
+      this.player = new NB.Entities.Player(
+        this.selectedCharId,
+        this.arena.width / 2,
+        this.arena.height / 2
+      );
+
+      this.bullets = [];
+      this.enemies = [];
+      this.shells = [];
+      this.particles = [];
+      this.texts = [];
+      this.pickups = [];
+
+      this.score = 0;
+      this.kills = 0;
+      this.wave = 0;
+      this.bossEncounter = 0;
+      this.damageFlash = 0;
+      this.hitStopTimer = 0;
+      this.camera.shake = 0;
+      this.input.mouseDown = false;
+      this._resetTouchInput();
+
+      // Ставим камеру сразу на игрока с учётом текущего зума
+      const worldW = this.viewWidth / this.zoom;
+      const worldH = this.viewHeight / this.zoom;
+      this.camera.x = this.player.x - worldW / 2;
+      this.camera.y = this.player.y - worldH / 2;
+      this._clampCamera();
+
+      this.state = 'playing';
+      this.ui.showGame(this.player.cfg);
+      this._startNextWave();
+    }
+
+    returnToMenu() {
+      this.state = 'menu';
+      this.input.mouseDown = false;
+      this._resetTouchInput();
+      this.ui.showMenu();
+    }
+
+    _startNextWave() {
+      this.wave += 1;
+      const isBossWave = this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
+      this.enemiesToSpawn = 5 + this.wave * 3;
+      this.spawnTimer = 0.45;
+
+      if (isBossWave) {
+        this.bossEncounter += 1;
+        this._spawnEnemy(true);
+        NB.sound.playBossWarning();
+        this.ui.showBanner('ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!', true);
+      } else {
+        NB.sound.playWaveStart();
+        this.ui.showBanner('ВОЛНА ' + this.wave, false);
+      }
+    }
+
+    _spawnEnemy(isBoss) {
+      const margin = this.arena.wall + 40;
+      const W = this.arena.width;
+      const H = this.arena.height;
+
+      let sx = margin;
+      let sy = margin;
+
+      // Ищем точку по краям арены вне зоны видимости/света игрока
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const side = Math.floor(Math.random() * 4);
+        if (side === 0) {
+          sx = margin + Math.random() * (W - margin * 2);
+          sy = margin;
+        } else if (side === 1) {
+          sx = margin + Math.random() * (W - margin * 2);
+          sy = H - margin;
+        } else if (side === 2) {
+          sx = margin;
+          sy = margin + Math.random() * (H - margin * 2);
+        } else {
+          sx = W - margin;
+          sy = margin + Math.random() * (H - margin * 2);
+        }
+
+        const distToPlayer = Math.hypot(sx - this.player.x, sy - this.player.y);
+        const vis = this.lighting.getVisibility(sx, sy, this.player, this.arena.lamps, this.time);
+        if (distToPlayer > 520 && vis < 0.08 && !this.arena.hitTestPoint(sx, sy, 36)) {
+          break;
+        }
+      }
+
+      const enemy = new NB.Entities.Enemy(sx, sy, this.wave, isBoss, this.bossEncounter);
+      this.enemies.push(enemy);
+    }
+
+    addShake(amount) {
+      this.camera.shake = Math.min(24, Math.max(this.camera.shake, amount));
+    }
+
+    spawnParticle(x, y, vx, vy, size, color, life, kind) {
+      if (this.particles.length > 260) return;
+      this.particles.push(new NB.Entities.Particle(x, y, vx, vy, size, color, life, kind));
+    }
+
+    spawnText(x, y, text, color, size) {
+      this.texts.push(new NB.Entities.FloatingText(x, y, text, color, size));
+    }
+
+    _pickRandomPickupType() {
+      const types = NB.CONFIG.PICKUPS.types;
+      const keys = Object.keys(types);
+      let total = 0;
+      for (let i = 0; i < keys.length; i++) {
+        let w = types[keys[i]].weight;
+        if (keys[i] === 'medkit' && this.player && this.player.hp < this.player.maxHp * 0.55) {
+          w *= 1.9;
+        }
+        total += w;
+      }
+      let roll = Math.random() * total;
+      for (let i = 0; i < keys.length; i++) {
+        let w = types[keys[i]].weight;
+        if (keys[i] === 'medkit' && this.player && this.player.hp < this.player.maxHp * 0.55) {
+          w *= 1.9;
+        }
+        roll -= w;
+        if (roll <= 0) return keys[i];
+      }
+      return 'medkit';
+    }
+
+    onEnemyKilled(enemy) {
+      this.kills += 1;
+      this.score += enemy.scoreValue;
+      this.arena.addKnockoutMark(enemy.x, enemy.y, enemy.isBoss);
+      NB.sound.playEnemyDown(enemy.isBoss);
+
+      if (enemy.isBoss) {
+        this.addShake(16);
+        this.hitStopTimer = 0.045;
+        this.spawnText(enemy.x, enemy.y - 36, 'БОСС ПОВЕРЖЕН! +' + enemy.scoreValue, '#fde047', 24);
+      } else {
+        this.spawnText(enemy.x, enemy.y - 24, 'НОКАУТ!', '#fb923c', 18);
+      }
+
+      const burstCount = enemy.isBoss ? 26 : 12;
+      for (let i = 0; i < burstCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * (enemy.isBoss ? 300 : 190);
+        const col = i % 3 === 0 ? '#ef233c' : (i % 3 === 1 ? '#fde047' : '#ffffff');
+        this.spawnParticle(enemy.x, enemy.y, Math.cos(a) * spd, Math.sin(a) * spd, 4 + Math.random() * 4, col, 0.36);
+      }
+
+      if (enemy.isBoss) {
+        for (let i = 0; i < NB.CONFIG.PICKUPS.bossDropCount; i++) {
+          const ox = (i === 0 ? -24 : 24);
+          this.pickups.push(new NB.Entities.Pickup(enemy.x + ox, enemy.y, this._pickRandomPickupType()));
+        }
+      } else if (Math.random() < NB.CONFIG.PICKUPS.dropChance) {
+        this.pickups.push(new NB.Entities.Pickup(enemy.x, enemy.y, this._pickRandomPickupType()));
+      }
+    }
+
+    _triggerGameOver() {
+      this.state = 'gameover';
+      this.input.mouseDown = false;
+      this._resetTouchInput();
+      NB.sound.playGameOver();
+
+      let isNewRecord = false;
+      if (this.score > this.highScore) {
+        this.highScore = this.score;
+        this._saveHighScore(this.highScore);
+        isNewRecord = true;
+      }
+
+      this.ui.showGameOver({
+        score: this.score,
+        highScore: this.highScore,
+        wave: this.wave,
+        kills: this.kills,
+        isNewRecord: isNewRecord,
+        charCfg: this.player.cfg
+      });
+    }
+
+    _clampCamera() {
+      const worldW = this.viewWidth / this.zoom;
+      const worldH = this.viewHeight / this.zoom;
+      const maxX = Math.max(0, this.arena.width - worldW);
+      const maxY = Math.max(0, this.arena.height - worldH);
+
+      if (this.arena.width < worldW) {
+        this.camera.x = -(worldW - this.arena.width) / 2;
+      } else {
+        this.camera.x = Math.max(0, Math.min(maxX, this.camera.x));
+      }
+      if (this.arena.height < worldH) {
+        this.camera.y = -(worldH - this.arena.height) / 2;
+      } else {
+        this.camera.y = Math.max(0, Math.min(maxY, this.camera.y));
+      }
+    }
+
+    _update(dt) {
+      this.time += dt;
+
+      if (this.state !== 'playing' || !this.player || this.pausedForRotate) return;
+
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer -= dt;
+        return;
+      }
+
+      if (this.damageFlash > 0) {
+        this.damageFlash = Math.max(0, this.damageFlash - dt * 1.4);
+      }
+
+      this.player.update(dt, this.input, this.arena, this.camera, this);
+
+      // Камера плавно следует за игроком и чуть смещается по направлению фонаря/прицела
+      const worldW = this.viewWidth / this.zoom;
+      const worldH = this.viewHeight / this.zoom;
+      let lookX = 0;
+      let lookY = 0;
+      if (this.input.useTouch) {
+        lookX = Math.cos(this.player.lightAngle) * 60;
+        lookY = Math.sin(this.player.lightAngle) * 45;
+      } else {
+        lookX = ((this.input.mouseX - this.viewWidth / 2) * 0.14) / this.zoom;
+        lookY = ((this.input.mouseY - this.viewHeight / 2) * 0.14) / this.zoom;
+      }
+
+      const targetCamX = this.player.x - worldW / 2 + lookX;
+      const targetCamY = this.player.y - worldH / 2 + lookY;
+      this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * 8);
+      this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * 8);
+      this._clampCamera();
+
+      // Тряска экрана (screen shake)
+      if (this.camera.shake > 0.1) {
+        this.camera.shakeX = (Math.random() - 0.5) * 2 * this.camera.shake;
+        this.camera.shakeY = (Math.random() - 0.5) * 2 * this.camera.shake;
+        this.camera.shake *= Math.exp(-15 * dt);
+      } else {
+        this.camera.shake = 0;
+        this.camera.shakeX = 0;
+        this.camera.shakeY = 0;
+      }
+
+      // Спавн Борисов текущей волны
+      if (this.enemiesToSpawn > 0) {
+        this.spawnTimer -= dt;
+        const maxAlive = Math.min(26, 8 + this.wave * 2);
+        if (this.spawnTimer <= 0 && this.enemies.length < maxAlive) {
+          this._spawnEnemy(false);
+          this.enemiesToSpawn -= 1;
+          this.spawnTimer = Math.max(0.32, 1.35 - this.wave * 0.08);
+        }
+      } else if (this.enemies.length === 0) {
+        this.wavePauseTimer += dt;
+        if (this.wavePauseTimer >= 1.7) {
+          this.wavePauseTimer = 0;
+          this._startNextWave();
+        }
+      }
+
+      // Обновление пуль и попаданий по Борисам
+      for (let i = this.bullets.length - 1; i >= 0; i--) {
+        const b = this.bullets[i];
+        b.update(dt, this.arena, this);
+        if (!b.dead) {
+          for (let j = 0; j < this.enemies.length; j++) {
+            const e = this.enemies[j];
+            if (e.dead) continue;
+            const dx = b.x - e.x;
+            const dy = b.y - e.y;
+            const hitR = e.radius + b.radius + 3;
+            if (dx * dx + dy * dy <= hitR * hitR) {
+              const spd = Math.hypot(b.vx, b.vy) || 1;
+              e.takeDamage(b.damage, b.knockback, b.vx / spd, b.vy / spd, b.isCrit, this);
+              b.dead = true;
+              break;
+            }
+          }
+        }
+        if (b.dead) this.bullets.splice(i, 1);
+      }
+
+      // Обновление Борисов и их взаимное расталкивание
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        if (e.dead) {
+          this.enemies.splice(i, 1);
+          continue;
+        }
+        e.update(dt, this.player, this.arena, this);
+      }
+
+      for (let i = 0; i < this.enemies.length; i++) {
+        for (let j = i + 1; j < this.enemies.length; j++) {
+          const a = this.enemies[i];
+          const b = this.enemies[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = a.radius + b.radius;
+          if (dist < minD && dist > 0.01) {
+            const push = (minD - dist) * 0.5;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            a.x -= nx * push;
+            a.y -= ny * push;
+            b.x += nx * push;
+            b.y += ny * push;
+          }
+        }
+      }
+
+      // Обновление гильз, частиц, текстов и бонусов
+      for (let i = this.shells.length - 1; i >= 0; i--) {
+        this.shells[i].update(dt, this.arena);
+        if (this.shells[i].dead) this.shells.splice(i, 1);
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        this.particles[i].update(dt);
+        if (this.particles[i].life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.texts.length - 1; i >= 0; i--) {
+        this.texts[i].update(dt);
+        if (this.texts[i].life <= 0) this.texts.splice(i, 1);
+      }
+
+      for (let i = this.pickups.length - 1; i >= 0; i--) {
+        this.pickups[i].update(dt, this.player, this);
+        if (this.pickups[i].dead) this.pickups.splice(i, 1);
+      }
+
+      if (this.player.hp <= 0) {
+        this._triggerGameOver();
+        return;
+      }
+
+      let activeBoss = null;
+      for (let i = 0; i < this.enemies.length; i++) {
+        if (this.enemies[i].isBoss) {
+          activeBoss = this.enemies[i];
+          break;
+        }
+      }
+      this.ui.updateHud(this.player, this.wave, this.score, this.enemies.length + this.enemiesToSpawn, activeBoss);
+    }
+
+    _render() {
+      const ctx = this.ctx;
+      const W = this.viewWidth;
+      const H = this.viewHeight;
+
+      ctx.fillStyle = '#060812';
+      ctx.fillRect(0, 0, W, H);
+
+      if (this.state === 'menu' || !this.player) {
+        this._renderMenuBackdrop(ctx, W, H);
+        return;
+      }
+
+      const camDrawX = this.camera.x - this.camera.shakeX;
+      const camDrawY = this.camera.y - this.camera.shakeY;
+
+      ctx.save();
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-camDrawX, -camDrawY);
+
+      // 1. Пол арены и следы боёв
+      this.arena.drawFloor(ctx);
+
+      // 2. Летящие гильзы и бонусы
+      for (let i = 0; i < this.shells.length; i++) {
+        this.shells[i].draw(ctx);
+      }
+      for (let i = 0; i < this.pickups.length; i++) {
+        NB.Sprites.drawPickup(ctx, this.pickups[i], this.time);
+      }
+
+      // 3. Борисы (скрыты за пределами света)
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        const vis = this.lighting.getVisibility(e.x, e.y, this.player, this.arena.lamps, this.time);
+        if (vis > 0.05 || e.isBoss) {
+          ctx.save();
+          ctx.translate(e.x, e.y);
+          ctx.rotate(e.angle);
+          NB.Sprites.drawBoris(ctx, e, vis);
+          ctx.restore();
+
+          if (!e.isBoss && e.hp < e.maxHp && vis > 0.3) {
+            this._drawMiniHpBar(ctx, e.x, e.y - e.radius - 13, 38, e.hp / e.maxHp);
+          }
+        }
+      }
+
+      // 4. Игрок
+      NB.Sprites.drawPlayer(ctx, this.player);
+
+      // 5. Препятствия (машины, ящики, столбы)
+      this.arena.drawObstacles(ctx);
+
+      // 6. Пули и частицы
+      for (let i = 0; i < this.bullets.length; i++) {
+        this.bullets[i].draw(ctx);
+      }
+      for (let i = 0; i < this.particles.length; i++) {
+        this.particles[i].draw(ctx);
+      }
+
+      ctx.restore();
+
+      // 7. Слой темноты и динамический свет фонаря с учётом зума
+      this.lighting.render(
+        ctx,
+        { x: camDrawX, y: camDrawY },
+        this.player,
+        this.enemies,
+        this.pickups,
+        this.arena.lamps,
+        this.time,
+        this.zoom
+      );
+
+      // 8. Комиксные надписи попаданий/критов поверх темноты
+      ctx.save();
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-camDrawX, -camDrawY);
+      for (let i = 0; i < this.texts.length; i++) {
+        this.texts[i].draw(ctx);
+      }
+      ctx.restore();
+
+      // 9. Красная виньетка при получении урона
+      if (this.damageFlash > 0) {
+        const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
+        grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+        grad.addColorStop(1, 'rgba(239, 68, 68, ' + (this.damageFlash * 0.85) + ')');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // 10. Прицел у курсора мыши (на тач-устройствах скрыт)
+      if (this.state === 'playing' && !this.input.useTouch) {
+        this._drawCrosshair(ctx);
+      }
+    }
+
+    _drawMiniHpBar(ctx, x, y, w, ratio) {
+      const h = 6;
+      ctx.save();
+      ctx.fillStyle = '#0b0d14';
+      ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(x - w / 2, y, w, h);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, ratio)), h);
+      ctx.restore();
+    }
+
+    _drawCrosshair(ctx) {
+      const mx = this.input.mouseX;
+      const my = this.input.mouseY;
+      const p = this.player;
+
+      ctx.save();
+      ctx.translate(mx, my);
+
+      if (p.reloading) {
+        const progress = 1 - p.reloadTimer / p.cfg.weapon.reloadTime;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        ctx.stroke();
+      } else {
+        const r = 10 + p.recoilOffset * 0.8;
+        ctx.strokeStyle = '#0b0d14';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = p.buffs.infiniteAmmo > 0 ? '#facc15' : '#f8fafc';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.moveTo(-r - 5, 0);
+        ctx.lineTo(-r + 3, 0);
+        ctx.moveTo(r - 3, 0);
+        ctx.lineTo(r + 5, 0);
+        ctx.moveTo(0, -r - 5);
+        ctx.lineTo(0, -r + 3);
+        ctx.moveTo(0, r - 3);
+        ctx.lineTo(0, r + 5);
+        ctx.stroke();
+
+        ctx.fillStyle = p.cfg.accent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    _renderMenuBackdrop(ctx, W, H) {
+      const cx = this.arena.width / 2 - W / 2;
+      const cy = this.arena.height / 2 - H / 2;
+
+      ctx.save();
+      ctx.translate(-cx, -cy);
+      this.arena.drawFloor(ctx);
+      this.arena.drawObstacles(ctx);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(4, 7, 18, 0.84)';
+      ctx.fillRect(0, 0, W, H);
+
+      const sx = W * 0.5 + Math.cos(this.time * 0.45) * W * 0.24;
+      const sy = H * 0.5 + Math.sin(this.time * 0.6) * H * 0.16;
+      const grad = ctx.createRadialGradient(sx, sy, 20, sx, sy, Math.max(W, H) * 0.45);
+      grad.addColorStop(0, 'rgba(253, 224, 71, 0.14)');
+      grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.06)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    _loop(timestamp) {
+      if (!this._lastFrame) this._lastFrame = timestamp;
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - this._lastFrame) / 1000));
+      this._lastFrame = timestamp;
+
+      this._update(dt);
+      this._render();
+
+      requestAnimationFrame(this._loop.bind(this));
+    }
+  }
+
+  NB.Game = Game;
+})(window.NightBrawl = window.NightBrawl || {});

@@ -1,0 +1,231 @@
+(function (NB) {
+  'use strict';
+
+  // Глобальные параметры игры и баланс персонажей
+  NB.CONFIG = {
+    STORAGE_KEY: 'night_brawl_highscore_v1',
+    SOUND_KEY: 'night_brawl_sound_enabled_v1',
+
+    ARENA: {
+      width: 2100,
+      height: 1480,
+      wallThickness: 44
+    },
+
+    LIGHTING: {
+      darknessAlpha: 0.945,
+      coneLength: 500,
+      coneHalfAngle: 0.43,
+      boostConeLength: 760,
+      boostConeHalfAngle: 0.62,
+      playerHaloRadius: 138,
+      boostHaloRadius: 210,
+      muzzleRadius: 240,
+      muzzleDuration: 0.085
+    },
+
+    DASH: {
+      duration: 0.16,
+      speedMultiplier: 3.1,
+      cooldown: 1.55,
+      invulnDuration: 0.22
+    },
+
+    CHARACTERS: {
+      andrey: {
+        id: 'andrey',
+        name: 'Андрей',
+        role: 'Танк',
+        weaponName: 'Помповый дробовик',
+        portrait: 'assets/portraits/andrey.jpg',
+        accent: '#38bdf8',
+        secondary: '#0284c7',
+        tagline: 'Чёрный пуховик, каменное лицо и сокрушительный залп дробью.',
+        stats: {
+          hp: 96,
+          speed: 60,
+          damage: 92,
+          fireRate: 44
+        },
+        maxHp: 155,
+        speed: 238,
+        radius: 23,
+        weapon: {
+          type: 'shotgun',
+          pellets: 6,
+          spread: 0.34,
+          damage: 23,
+          fireDelay: 0.66,
+          reloadTime: 1.5,
+          magSize: 6,
+          bulletSpeed: 840,
+          bulletRadius: 4.5,
+          knockback: 350,
+          critChance: 0.12,
+          critMult: 1.55,
+          screenShake: 9.5,
+          muzzleScale: 1.35,
+          shellColor: '#ef4444',
+          sound: 'shotgun'
+        }
+      },
+
+      pasha: {
+        id: 'pasha',
+        name: 'Паша',
+        role: 'Штурмовик',
+        weaponName: 'Пистолет-пулемёт',
+        portrait: 'assets/portraits/pasha.jpg',
+        accent: '#f59e0b',
+        secondary: '#d97706',
+        tagline: 'Вязаный свитер, добрая улыбка и шквал огня на полном ходу.',
+        stats: {
+          hp: 70,
+          speed: 95,
+          damage: 54,
+          fireRate: 96
+        },
+        maxHp: 112,
+        speed: 308,
+        radius: 21,
+        weapon: {
+          type: 'smg',
+          pellets: 1,
+          spread: 0.085,
+          damage: 21,
+          fireDelay: 0.092,
+          reloadTime: 1.22,
+          magSize: 32,
+          bulletSpeed: 980,
+          bulletRadius: 3.8,
+          knockback: 95,
+          critChance: 0.14,
+          critMult: 1.55,
+          screenShake: 3.1,
+          muzzleScale: 0.85,
+          shellColor: '#fbbf24',
+          sound: 'smg'
+        }
+      },
+
+      lekha: {
+        id: 'lekha',
+        name: 'Лёха',
+        role: 'Стрелок',
+        weaponName: 'Два пистолета',
+        portrait: 'assets/portraits/lekha.jpg',
+        accent: '#c084fc',
+        secondary: '#9333ea',
+        tagline: 'Полосатый костюм, золотая цепь и сочные критические выстрелы.',
+        stats: {
+          hp: 78,
+          speed: 78,
+          damage: 86,
+          fireRate: 68
+        },
+        maxHp: 122,
+        speed: 272,
+        radius: 21,
+        weapon: {
+          type: 'dual',
+          pellets: 1,
+          spread: 0.032,
+          damage: 43,
+          fireDelay: 0.23,
+          reloadTime: 1.32,
+          magSize: 14,
+          bulletSpeed: 1080,
+          bulletRadius: 4.5,
+          knockback: 175,
+          critChance: 0.34,
+          critMult: 1.9,
+          screenShake: 5.5,
+          muzzleScale: 1.05,
+          shellColor: '#fde047',
+          sound: 'pistol'
+        }
+      }
+    },
+
+    CHARACTER_ORDER: ['andrey', 'pasha', 'lekha'],
+
+    ENEMY: {
+      name: 'Боксёр Борис',
+      bossName: 'БОСС-БОРИС',
+      portrait: 'assets/portraits/boris.jpg',
+      baseHp: 68,
+      hpPerWave: 14,
+      baseSpeed: 136,
+      speedPerWave: 7.5,
+      maxSpeed: 245,
+      baseDamage: 18,
+      damagePerWave: 1.6,
+      radius: 23,
+      lungeDist: 145,
+      lungeWindup: 0.27,
+      lungeDuration: 0.23,
+      lungeSpeed: 400,
+      lungeCooldown: 1.75,
+      attackRange: 44,
+      attackCooldown: 0.72,
+      score: 100,
+
+      bossEveryNWaves: 3,
+      bossRadius: 34,
+      bossBaseHp: 440,
+      bossHpPerEncounter: 210,
+      bossBaseSpeed: 152,
+      bossDamage: 28,
+      bossLungeDist: 235,
+      bossLungeSpeed: 500,
+      bossDashBurst: 3,
+      bossScore: 800
+    },
+
+    PICKUPS: {
+      dropChance: 0.22,
+      bossDropCount: 2,
+      lifetime: 16,
+      radius: 17,
+      types: {
+        medkit: {
+          id: 'medkit',
+          label: '+45 HP',
+          title: 'Аптечка',
+          color: '#22c55e',
+          glow: 'rgba(34, 197, 94, 0.45)',
+          heal: 45,
+          weight: 34
+        },
+        speed: {
+          id: 'speed',
+          label: 'УСКОРЕНИЕ!',
+          title: 'Энергетик',
+          color: '#38bdf8',
+          glow: 'rgba(56, 189, 248, 0.45)',
+          duration: 8.5,
+          multiplier: 1.38,
+          weight: 24
+        },
+        infiniteAmmo: {
+          id: 'infiniteAmmo',
+          label: 'БЕСКОНЕЧНЫЕ ПАТРОНЫ!',
+          title: 'Бескон. патроны',
+          color: '#f59e0b',
+          glow: 'rgba(245, 158, 11, 0.45)',
+          duration: 7.5,
+          weight: 22
+        },
+        superLight: {
+          id: 'superLight',
+          label: 'МОЩНЫЙ ФОНАРЬ!',
+          title: 'Прожектор',
+          color: '#fef08a',
+          glow: 'rgba(254, 240, 138, 0.5)',
+          duration: 10,
+          weight: 20
+        }
+      }
+    }
+  };
+})(window.NightBrawl = window.NightBrawl || {});

@@ -1,0 +1,305 @@
+(function (NB) {
+  'use strict';
+
+  // Управление экранами (меню выбора героя, игровой HUD, Game Over) и вводом UI
+  class UIController {
+    constructor() {
+      this.selectedCharId = 'andrey';
+      this.onStart = null;
+      this.onRetry = null;
+      this.onChangeChar = null;
+      this._bannerTimer = null;
+
+      this.el = {
+        menuScreen: document.getElementById('menu-screen'),
+        hud: document.getElementById('hud'),
+        gameOverScreen: document.getElementById('gameover-screen'),
+        charCards: document.getElementById('character-cards'),
+        btnPlay: document.getElementById('btn-play'),
+        menuHighScore: document.getElementById('menu-highscore'),
+
+        hudAvatar: document.getElementById('hud-avatar'),
+        hudName: document.getElementById('hud-name'),
+        hudWeapon: document.getElementById('hud-weapon'),
+        hpFill: document.getElementById('hp-fill'),
+        hpText: document.getElementById('hp-text'),
+        ammoText: document.getElementById('ammo-text'),
+        reloadBarWrap: document.getElementById('reload-bar-wrap'),
+        reloadFill: document.getElementById('reload-fill'),
+        dashFill: document.getElementById('dash-fill'),
+        dashText: document.getElementById('dash-text'),
+        buffsBar: document.getElementById('buffs-bar'),
+
+        waveNum: document.getElementById('wave-num'),
+        enemiesLeft: document.getElementById('enemies-left'),
+        scoreNum: document.getElementById('score-num'),
+
+        bossBar: document.getElementById('boss-bar'),
+        bossFill: document.getElementById('boss-fill'),
+        bossHpText: document.getElementById('boss-hp-text'),
+        bossAvatar: document.getElementById('boss-avatar'),
+
+        waveBanner: document.getElementById('wave-banner'),
+        rotateOverlay: document.getElementById('rotate-overlay'),
+        mobileDashBtn: document.getElementById('btn-mobile-dash'),
+        mobileDashLabel: document.getElementById('mobile-dash-label'),
+        mobileReloadBtn: document.getElementById('btn-mobile-reload'),
+
+        soundButtons: document.querySelectorAll('.btn-sound'),
+
+        goScore: document.getElementById('go-score'),
+        goBest: document.getElementById('go-best'),
+        goWave: document.getElementById('go-wave'),
+        goKills: document.getElementById('go-kills'),
+        goRecordBadge: document.getElementById('go-record-badge'),
+        goBorisAvatar: document.getElementById('go-boris-avatar'),
+        btnRetry: document.getElementById('btn-retry'),
+        btnChangeChar: document.getElementById('btn-change-char')
+      };
+
+      this._renderCharacterCards();
+      this._bindButtons();
+      this._syncSoundButtons();
+
+      if (this.el.bossAvatar) {
+        this.el.bossAvatar.src = NB.CONFIG.ENEMY.portrait;
+      }
+      if (this.el.goBorisAvatar) {
+        this.el.goBorisAvatar.src = NB.CONFIG.ENEMY.portrait;
+      }
+    }
+
+    _renderCharacterCards() {
+      const container = this.el.charCards;
+      container.innerHTML = '';
+      const order = NB.CONFIG.CHARACTER_ORDER;
+
+      for (let i = 0; i < order.length; i++) {
+        const cfg = NB.CONFIG.CHARACTERS[order[i]];
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'char-card' + (cfg.id === this.selectedCharId ? ' selected' : '');
+        card.dataset.charId = cfg.id;
+        card.style.setProperty('--accent', cfg.accent);
+        card.style.setProperty('--secondary', cfg.secondary);
+
+        card.innerHTML =
+          '<div class="card-role">' + cfg.role + '</div>' +
+          '<div class="card-portrait-wrap">' +
+            '<img class="card-portrait" src="' + cfg.portrait + '" alt="' + cfg.name + '" />' +
+          '</div>' +
+          '<h2 class="card-name">' + cfg.name + '</h2>' +
+          '<div class="card-weapon">' + cfg.weaponName + '</div>' +
+          '<p class="card-tagline">' + cfg.tagline + '</p>' +
+          '<div class="card-stats">' +
+            this._statRow('Здоровье', cfg.stats.hp, '#22c55e') +
+            this._statRow('Скорость', cfg.stats.speed, '#38bdf8') +
+            this._statRow('Урон', cfg.stats.damage, '#f97316') +
+            this._statRow('Скорострел.', cfg.stats.fireRate, '#facc15') +
+          '</div>';
+
+        const self = this;
+        card.addEventListener('click', function () {
+          self.selectCharacter(cfg.id);
+          NB.sound.init();
+          NB.sound.playClick();
+        });
+
+        container.appendChild(card);
+      }
+    }
+
+    _statRow(label, value, color) {
+      return (
+        '<div class="stat-row">' +
+          '<span class="stat-label">' + label + '</span>' +
+          '<div class="stat-track">' +
+            '<div class="stat-fill" style="width:' + value + '%;background:' + color + '"></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    selectCharacter(charId) {
+      this.selectedCharId = charId;
+      const cards = this.el.charCards.querySelectorAll('.char-card');
+      for (let i = 0; i < cards.length; i++) {
+        cards[i].classList.toggle('selected', cards[i].dataset.charId === charId);
+      }
+    }
+
+    _bindButtons() {
+      const self = this;
+
+      this.el.btnPlay.addEventListener('click', function () {
+        NB.sound.init();
+        NB.sound.playClick();
+        if (self.onStart) self.onStart(self.selectedCharId);
+      });
+
+      this.el.btnRetry.addEventListener('click', function () {
+        NB.sound.init();
+        NB.sound.playClick();
+        if (self.onRetry) self.onRetry();
+      });
+
+      this.el.btnChangeChar.addEventListener('click', function () {
+        NB.sound.init();
+        NB.sound.playClick();
+        if (self.onChangeChar) self.onChangeChar();
+      });
+
+      for (let i = 0; i < this.el.soundButtons.length; i++) {
+        this.el.soundButtons[i].addEventListener('click', function () {
+          NB.sound.toggle();
+          self._syncSoundButtons();
+        });
+      }
+    }
+
+    _syncSoundButtons() {
+      const on = NB.sound.enabled;
+      for (let i = 0; i < this.el.soundButtons.length; i++) {
+        const btn = this.el.soundButtons[i];
+        btn.textContent = on ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
+        btn.classList.toggle('muted', !on);
+      }
+    }
+
+    updateHighScore(val) {
+      if (this.el.menuHighScore) {
+        this.el.menuHighScore.textContent = String(val);
+      }
+    }
+
+    setRotateOverlay(visible) {
+      if (this.el.rotateOverlay) {
+        this.el.rotateOverlay.classList.toggle('hidden', !visible);
+      }
+    }
+
+    showMenu() {
+      document.body.classList.remove('in-game');
+      this.el.menuScreen.classList.remove('hidden');
+      this.el.hud.classList.add('hidden');
+      this.el.gameOverScreen.classList.add('hidden');
+      this.el.bossBar.classList.add('hidden');
+    }
+
+    showGame(charCfg) {
+      document.body.classList.add('in-game');
+      this.el.menuScreen.classList.add('hidden');
+      this.el.gameOverScreen.classList.add('hidden');
+      this.el.hud.classList.remove('hidden');
+
+      this.el.hudAvatar.src = charCfg.portrait;
+      this.el.hudAvatar.style.borderColor = charCfg.accent;
+      this.el.hudName.textContent = charCfg.name;
+      this.el.hudWeapon.textContent = charCfg.weaponName;
+    }
+
+    showGameOver(summary) {
+      document.body.classList.remove('in-game');
+      this.el.hud.classList.add('hidden');
+      this.el.bossBar.classList.add('hidden');
+      this.el.gameOverScreen.classList.remove('hidden');
+
+      this.el.goScore.textContent = String(summary.score);
+      this.el.goBest.textContent = String(summary.highScore);
+      this.el.goWave.textContent = String(summary.wave);
+      this.el.goKills.textContent = String(summary.kills);
+      this.el.goRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
+      this.updateHighScore(summary.highScore);
+    }
+
+    showBanner(text, isBoss) {
+      const banner = this.el.waveBanner;
+      banner.textContent = text;
+      banner.classList.remove('hidden', 'boss');
+      if (isBoss) banner.classList.add('boss');
+      // Перезапуск CSS-анимации
+      void banner.offsetWidth;
+      banner.classList.add('show');
+
+      if (this._bannerTimer) clearTimeout(this._bannerTimer);
+      this._bannerTimer = setTimeout(function () {
+        banner.classList.remove('show');
+        banner.classList.add('hidden');
+      }, isBoss ? 3000 : 2100);
+    }
+
+    updateHud(player, wave, score, enemiesLeft, activeBoss) {
+      // Здоровье
+      const hpRatio = Math.max(0, Math.min(1, player.hp / player.maxHp));
+      this.el.hpFill.style.width = (hpRatio * 100).toFixed(1) + '%';
+      this.el.hpFill.classList.toggle('low', hpRatio < 0.32);
+      this.el.hpText.textContent = Math.ceil(player.hp) + ' / ' + player.maxHp;
+
+      // Патроны и перезарядка
+      if (player.buffs.infiniteAmmo > 0) {
+        this.el.ammoText.textContent = '∞';
+        this.el.ammoText.classList.add('infinite');
+        this.el.reloadBarWrap.classList.add('hidden');
+      } else if (player.reloading) {
+        this.el.ammoText.textContent = 'ПЕРЕЗАРЯДКА';
+        this.el.ammoText.classList.remove('infinite');
+        this.el.reloadBarWrap.classList.remove('hidden');
+        const p = 1 - player.reloadTimer / player.cfg.weapon.reloadTime;
+        this.el.reloadFill.style.width = Math.max(0, Math.min(100, p * 100)).toFixed(1) + '%';
+      } else {
+        this.el.ammoText.textContent = player.ammo + ' / ' + player.cfg.weapon.magSize;
+        this.el.ammoText.classList.remove('infinite');
+        this.el.reloadBarWrap.classList.add('hidden');
+      }
+
+      // Индикатор рывка (dash)
+      const dashReady = player.dashCooldown <= 0;
+      const dashRatio = dashReady ? 1 : 1 - player.dashCooldown / NB.CONFIG.DASH.cooldown;
+      this.el.dashFill.style.width = Math.max(0, Math.min(100, dashRatio * 100)).toFixed(1) + '%';
+      this.el.dashFill.classList.toggle('ready', dashReady);
+      this.el.dashText.textContent = dashReady ? 'РЫВОК ГОТОВ [ПРОБЕЛ]' : 'РЫВОК ' + player.dashCooldown.toFixed(1) + 'с';
+
+      // Мобильные кнопки рывка и перезарядки
+      if (this.el.mobileDashBtn && this.el.mobileDashLabel) {
+        this.el.mobileDashBtn.classList.toggle('ready', dashReady);
+        this.el.mobileDashLabel.textContent = dashReady ? 'РЫВОК' : player.dashCooldown.toFixed(1) + 'с';
+      }
+      if (this.el.mobileReloadBtn) {
+        this.el.mobileReloadBtn.classList.toggle('reloading', player.reloading);
+      }
+
+      // Волна и счёт
+      this.el.waveNum.textContent = String(wave);
+      this.el.enemiesLeft.textContent = String(enemiesLeft);
+      this.el.scoreNum.textContent = String(score);
+
+      // Активные временные бонусы
+      let buffsHtml = '';
+      if (player.buffs.speed > 0) {
+        buffsHtml += '<span class="buff-pill speed">⚡ Ускорение ' + player.buffs.speed.toFixed(1) + 'с</span>';
+      }
+      if (player.buffs.infiniteAmmo > 0) {
+        buffsHtml += '<span class="buff-pill ammo">∞ Патроны ' + player.buffs.infiniteAmmo.toFixed(1) + 'с</span>';
+      }
+      if (player.buffs.superLight > 0) {
+        buffsHtml += '<span class="buff-pill light">🔦 Прожектор ' + player.buffs.superLight.toFixed(1) + 'с</span>';
+      }
+      if (this._lastBuffsHtml !== buffsHtml) {
+        this.el.buffsBar.innerHTML = buffsHtml;
+        this._lastBuffsHtml = buffsHtml;
+      }
+
+      // Полоска Босса-Бориса
+      if (activeBoss) {
+        this.el.bossBar.classList.remove('hidden');
+        const br = Math.max(0, Math.min(1, activeBoss.hp / activeBoss.maxHp));
+        this.el.bossFill.style.width = (br * 100).toFixed(1) + '%';
+        this.el.bossHpText.textContent = Math.ceil(activeBoss.hp) + ' / ' + activeBoss.maxHp;
+      } else {
+        this.el.bossBar.classList.add('hidden');
+      }
+    }
+  }
+
+  NB.UIController = UIController;
+})(window.NightBrawl = window.NightBrawl || {});

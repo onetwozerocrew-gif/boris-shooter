@@ -1,0 +1,785 @@
+(function (NB) {
+  'use strict';
+
+  // Детализированные мультяшные top-down спрайты с чётким чёрным контуром (Brawl Stars / комикс)
+  const OUTLINE = '#0b0d14';
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.arcTo(x + w, y, x + w, y + h, radius);
+    ctx.arcTo(x + w, y + h, x, y + h, radius);
+    ctx.arcTo(x, y + h, x, y, radius);
+    ctx.arcTo(x, y, x + w, y, radius);
+    ctx.closePath();
+  }
+
+  function drawShadow(ctx, rx, ry) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(-2, 4, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFeet(ctx, walkPhase, moving, leftColor, rightColor, shoeLen) {
+    const stride = moving ? Math.sin(walkPhase) * 9 : 0;
+    const w = shoeLen || 11;
+
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = OUTLINE;
+
+    // Левая нога
+    ctx.fillStyle = leftColor;
+    drawRoundedRect(ctx, -4 + stride, -15, w, 7.5, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Правая нога
+    ctx.fillStyle = rightColor || leftColor;
+    drawRoundedRect(ctx, -4 - stride, 7.5, w, 7.5, 3.5);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // ===== АНДРЕЙ: длинный чёрный дутый пуховик, серьёзное лицо, помповый дробовик =====
+  function drawAndrey(ctx, p) {
+    const walk = p.walkTime * 11;
+    const moving = p.isMoving;
+    const recoil = p.recoilOffset;
+
+    drawShadow(ctx, 25, 22);
+    drawFeet(ctx, walk, moving, '#1f2937', '#1f2937', 12);
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = OUTLINE;
+
+    // Подол длинного пуховика сзади
+    ctx.fillStyle = '#181a20';
+    drawRoundedRect(ctx, -23, -18, 22, 36, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Дутый объёмный торс пуховика (широкие плечи "танка")
+    ctx.fillStyle = '#1f232c';
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 17, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Простёжка пуховика и блики, чтобы читался в темноте
+    ctx.strokeStyle = '#363d4d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, -14);
+    ctx.lineTo(10, -14);
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(12, 0);
+    ctx.moveTo(-14, 14);
+    ctx.lineTo(10, 14);
+    ctx.stroke();
+
+    // Капюшон / высокий воротник сзади шеи
+    ctx.fillStyle = '#14161c';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(-11, 0, 8, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Руки в чёрных рукавах пуховика, держат помповый дробовик
+    const gunX = 12 - recoil;
+    ctx.fillStyle = '#252a35';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+
+    // Левая рука (на цевье)
+    drawRoundedRect(ctx, 3 - recoil * 0.6, -18, 19, 8.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Правая рука (на рукояти)
+    drawRoundedRect(ctx, 0 - recoil * 0.4, 9.5, 16, 8.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Помповый дробовик (мощный и мультяшный)
+    ctx.save();
+    ctx.translate(gunX, 4);
+    // Приклад
+    ctx.fillStyle = '#7c4a26';
+    drawRoundedRect(ctx, -10, -3.5, 13, 7, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    // Ствольная коробка и длинный ствол
+    ctx.fillStyle = '#475569';
+    drawRoundedRect(ctx, 1, -4, 28, 7.5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    // Металлический блик на стволе
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(4, -2.5, 22, 2);
+    // Цевьё (помпа)
+    ctx.fillStyle = '#92400e';
+    drawRoundedRect(ctx, 12, -5, 10, 9.5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    // Дуло
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(27, -3.5, 4, 6.5);
+    ctx.restore();
+
+    // Кисти рук
+    ctx.fillStyle = '#f2c1a0';
+    ctx.beginPath();
+    ctx.arc(21 - recoil, 1, 4.3, 0, Math.PI * 2);
+    ctx.arc(13 - recoil * 0.5, 9, 4.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова: чуть массивная, с максимально серьёзным выражением
+    ctx.fillStyle = '#f3c3a2';
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Короткие тёмно-русые волосы (вид сверху, чёлка чуть набок)
+    ctx.fillStyle = '#5c4636';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 11.4, Math.PI * 0.36, Math.PI * 1.64);
+    ctx.quadraticCurveTo(6, -6, 7.5, -2);
+    ctx.quadraticCurveTo(5, 4, 2.5, 9.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Блик на волосах
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.ellipse(-4, -3.5, 4.5, 2.2, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Невозмутимые тяжёлые брови и серьёзный взгляд
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(7.8, -3.8, 1.5, 0, Math.PI * 2);
+    ctx.arc(7.8, 3.8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b2b20';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(6.2, -6.4);
+    ctx.lineTo(8.8, -1.5);
+    ctx.moveTo(6.2, 6.4);
+    ctx.lineTo(8.8, 1.5);
+    ctx.stroke();
+  }
+
+  // ===== ПАША: коричневый вязаный свитер с молнией, белая футболка, джинсы, белые кеды, ПП =====
+  function drawPasha(ctx, p) {
+    const walk = p.walkTime * 13;
+    const moving = p.isMoving;
+    const recoil = p.recoilOffset;
+
+    drawShadow(ctx, 22, 20);
+    // Яркие белые кеды с тёмно-синим отворотом джинсов
+    drawFeet(ctx, walk, moving, '#f8fafc', '#f8fafc', 11.5);
+
+    ctx.lineWidth = 2.9;
+    ctx.strokeStyle = OUTLINE;
+
+    // Вязаный коричнево-тауповый объёмный свитер
+    ctx.fillStyle = '#8b7467';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 15.5, 20.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Вязаная фактура (аккуратные светлые и тёмные полоски)
+    ctx.strokeStyle = '#6d594e';
+    ctx.lineWidth = 1.6;
+    for (let y = -13; y <= 13; y += 5) {
+      ctx.beginPath();
+      ctx.moveTo(-12, y);
+      ctx.lineTo(10, y);
+      ctx.stroke();
+    }
+
+    // Белая футболка в вырезе воротника и серебристая молния
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(11, -5.5);
+    ctx.lineTo(16, 0);
+    ctx.lineTo(11, 5.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Колечко молнии
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(14.5, 0, 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Рукава свитера
+    ctx.fillStyle = '#998072';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    drawRoundedRect(ctx, 3 - recoil * 0.5, -16.5, 17, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 2 - recoil * 0.5, 8.5, 16, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Пистолет-пулемёт (компактный, яркий, с боковым магазином)
+    ctx.save();
+    ctx.translate(14 - recoil, 2);
+    // Магазин
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRect(ctx, 6, 2, 5, 10, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    // Корпус ПП
+    ctx.fillStyle = '#334155';
+    drawRoundedRect(ctx, -4, -4, 23, 7.5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    // Жёлто-оранжевый акцент корпуса
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(1, -2.5, 10, 3);
+    // Ствол
+    ctx.fillStyle = '#94a3b8';
+    drawRoundedRect(ctx, 18, -2.5, 8, 4.5, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Кисти рук
+    ctx.fillStyle = '#f4c5a5';
+    ctx.beginPath();
+    ctx.arc(19 - recoil, -3, 4, 0, Math.PI * 2);
+    ctx.arc(16 - recoil, 7, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова
+    ctx.fillStyle = '#f5c7a7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Аккуратная тёмно-коричневая причёска с пробором
+    ctx.fillStyle = '#33251d';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 10.8, Math.PI * 0.34, Math.PI * 1.66);
+    ctx.quadraticCurveTo(5, -7, 6.5, -1);
+    ctx.quadraticCurveTo(4, 6, 2, 9.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Дружелюбные глаза и лёгкая улыбка
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(7.2, -3.5, 1.45, 0, Math.PI * 2);
+    ctx.arc(7.2, 3.5, 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#7c4a3a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(8.3, 0, 2.5, -0.7, 0.7);
+    ctx.stroke();
+  }
+
+  // ===== ЛЁХА: оверсайз тёмно-коричневый костюм в полоску, клетчатая рубашка, золотая цепь, два пистолета =====
+  function drawLekha(ctx, p) {
+    const walk = p.walkTime * 12;
+    const moving = p.isMoving;
+    const recoilL = p.dualSide === 0 ? p.recoilOffset : 0;
+    const recoilR = p.dualSide === 1 ? p.recoilOffset : 0;
+
+    drawShadow(ctx, 23, 21);
+    // Чёрные классические туфли
+    drawFeet(ctx, walk, moving, '#111318', '#111318', 12.5);
+
+    ctx.lineWidth = 2.9;
+    ctx.strokeStyle = OUTLINE;
+
+    // Широкий квадратный пиджак оверсайз
+    ctx.fillStyle = '#473a3b';
+    drawRoundedRect(ctx, -16, -21, 28, 42, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Тонкая костюмная полоска
+    ctx.strokeStyle = 'rgba(226, 212, 214, 0.28)';
+    ctx.lineWidth = 1.2;
+    for (let y = -16; y <= 16; y += 5.3) {
+      ctx.beginPath();
+      ctx.moveTo(-14, y);
+      ctx.lineTo(10, y);
+      ctx.stroke();
+    }
+
+    // Сине-белая клетчатая рубашка в вырезе пиджака
+    ctx.fillStyle = '#dbeafe';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(8, -8);
+    ctx.lineTo(15.5, 0);
+    ctx.lineTo(8, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(10, -5);
+    ctx.lineTo(10, 5);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(14.5, 0);
+    ctx.stroke();
+
+    // Массивная золотая цепь на шее (ярко сверкает!)
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(6.5, 0, 7.5, -0.95, 0.95);
+    ctx.stroke();
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(7, 0, 7.2, -0.75, 0.75);
+    ctx.stroke();
+
+    // Рукава пиджака с двумя пистолетами по бокам
+    ctx.fillStyle = '#4f4042';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+
+    // Левая рука + пистолет
+    drawRoundedRect(ctx, 2 - recoilL * 0.5, -19.5, 17, 7.5, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Правая рука + пистолет
+    drawRoundedRect(ctx, 2 - recoilR * 0.5, 12, 17, 7.5, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Два хромированных пистолета
+    drawPistol(ctx, 17 - recoilL, -15.8);
+    drawPistol(ctx, 17 - recoilR, 15.8);
+
+    // Кисти рук
+    ctx.fillStyle = '#f4c5a8';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.arc(19 - recoilL, -15.8, 3.8, 0, Math.PI * 2);
+    ctx.arc(19 - recoilR, 15.8, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Узкая голова Лёхи
+    ctx.fillStyle = '#f4c5a8';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11.4, 10.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Короткая стрижка с прямой чёлкой
+    ctx.fillStyle = '#6e5543';
+    ctx.beginPath();
+    ctx.arc(-2, 0, 10.6, Math.PI * 0.42, Math.PI * 1.58);
+    ctx.lineTo(6.2, -7.2);
+    ctx.lineTo(6.2, 7.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Прищуренные хитрые глаза
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(6.8, -4.5, 2.5, 1.8);
+    ctx.fillRect(6.8, 2.7, 2.5, 1.8);
+  }
+
+  function drawPistol(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.3;
+    drawRoundedRect(ctx, 0, -3, 15, 6, 1.8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(2, -1.8, 10, 1.6);
+    ctx.restore();
+  }
+
+  // ===== БОКСЁР БОРИС И БОСС-БОРИС: чёрная олимпийка, зелёное поло, крупные ярко-красные боксёрские перчатки =====
+  function drawBoris(ctx, e, visibility) {
+    const scale = e.isBoss ? 1.44 : 1.0;
+    const walk = e.walkTime * (e.isBoss ? 10 : 12);
+    const punch = e.punchAnim; // 0..1 выпад рукой
+    const windup = e.state === 'windup' ? Math.sin(e.stateTimer * 30) * 3 : 0;
+
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // Красная пульсирующая аура у Босса-Бориса (видна даже в темноте!)
+    if (e.isBoss) {
+      const pulse = 0.72 + Math.sin(e.walkTime * 6) * 0.25;
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, 44);
+      grad.addColorStop(0, 'rgba(239, 68, 68, ' + (0.42 * pulse) + ')');
+      grad.addColorStop(0.65, 'rgba(220, 38, 38, ' + (0.22 * pulse) + ')');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Если Борис на границе темноты — показываем только жутковатый силуэт, глаза и красные перчатки
+    if (visibility < 0.28 && !e.isBoss) {
+      const edgeAlpha = Math.max(0, (visibility - 0.06) / 0.22);
+      if (edgeAlpha <= 0.02) {
+        ctx.restore();
+        return;
+      }
+      ctx.globalAlpha = edgeAlpha * 0.85;
+      ctx.fillStyle = '#090b12';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 23, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Едва заметный блеск красных перчаток и глаз в полутьме
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(18, -14, 9, 7.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(18, 14, 9, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fecaca';
+      ctx.beginPath();
+      ctx.arc(8, -3.5, 1.5, 0, Math.PI * 2);
+      ctx.arc(8, 3.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Плавное проявление при входе в луч фонаря
+    if (!e.isBoss && visibility < 0.65) {
+      ctx.globalAlpha = 0.55 + ((visibility - 0.28) / 0.37) * 0.45;
+    }
+
+    drawShadow(ctx, 25, 23);
+
+    // Светлые кроссовки с полосками
+    drawFeet(ctx, walk, true, '#e5e7eb', '#e5e7eb', 12);
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = OUTLINE;
+
+    // Широкие плечи — расстёгнутая чёрная спортивная толстовка/олимпийка
+    ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : '#181b22';
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 17, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Зелёное поло спереди под расстёгнутой олимпийкой
+    ctx.fillStyle = e.hitFlash > 0 ? '#bbf7d0' : '#2f7a59';
+    ctx.beginPath();
+    ctx.moveTo(2, -10.5);
+    ctx.quadraticCurveTo(15, -8, 15.5, 0);
+    ctx.quadraticCurveTo(15, 8, 2, 10.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Воротник/молния олимпийки
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(3, -11.5);
+    ctx.lineTo(14, -7.5);
+    ctx.moveTo(3, 11.5);
+    ctx.lineTo(14, 7.5);
+    ctx.stroke();
+
+    // Анимация рук в боксёрской стойке и при ударе
+    const guardBob = Math.sin(walk * 1.1) * 3.5;
+    const leftPunch = e.punchSide === 0 ? Math.sin(punch * Math.PI) * 16 : 0;
+    const rightPunch = e.punchSide === 1 ? Math.sin(punch * Math.PI) * 16 : 0;
+    const pullback = e.state === 'windup' ? -6 : 0;
+
+    // Чёрные рукава олимпийки
+    ctx.fillStyle = e.hitFlash > 0 ? '#f8fafc' : '#222732';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+    drawRoundedRect(ctx, 2 + pullback + leftPunch * 0.5, -22.5, 16, 8.5, 4);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 2 + pullback + rightPunch * 0.5, 14, 16, 8.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // КРУПНЫЕ ЯРКО-КРАСНЫЕ БОКСЁРСКИЕ ПЕРЧАТКИ (главная фишка Бориса!)
+    drawBoxingGlove(ctx, 20 + pullback + guardBob + leftPunch + windup, -15.5, -0.18, e.isBoss);
+    drawBoxingGlove(ctx, 20 + pullback - guardBob + rightPunch - windup, 15.5, 0.18, e.isBoss);
+
+    // Голова Бориса: крепкая, короткий ёжик
+    ctx.fillStyle = e.hitFlash > 0 ? '#ffe4e6' : '#efb898';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Очень короткая стрижка "ёжик"
+    ctx.fillStyle = '#3f3f46';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 11.2, Math.PI * 0.35, Math.PI * 1.65);
+    ctx.quadraticCurveTo(3.5, 0, 4.5, 9.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Суровые нахмуренные брови и сосредоточенный взгляд
+    ctx.fillStyle = e.isBoss ? '#ef4444' : '#111827';
+    ctx.beginPath();
+    ctx.arc(7.6, -3.7, e.isBoss ? 2.1 : 1.6, 0, Math.PI * 2);
+    ctx.arc(7.6, 3.7, e.isBoss ? 2.1 : 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(5.8, -6.8);
+    ctx.lineTo(9.2, -1.4);
+    ctx.moveTo(5.8, 6.8);
+    ctx.lineTo(9.2, 1.4);
+    ctx.stroke();
+
+    // Индикатор замаха перед рывком
+    if (e.state === 'windup') {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, -0.7, 0.7);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawBoxingGlove(ctx, x, y, rot, isBoss) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+
+    // Белая боксёрская манжета
+    ctx.fillStyle = '#f8fafc';
+    drawRoundedRect(ctx, -10, -5.5, 7, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Объёмная ярко-красная перчатка
+    ctx.fillStyle = isBoss ? '#ff1f3d' : '#ef233c';
+    ctx.beginPath();
+    ctx.ellipse(3.5, 0, 10.5, 8.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Выступ большого пальца
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(2, y < 0 ? 7.2 : -7.2, 4.8, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Сочный комиксный блик на коже перчатки
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(5, -2.8, 4.2, 2.2, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // ===== БОНУСЫ НА ПОЛУ АРЕНЫ =====
+  function drawPickup(ctx, item, time) {
+    const bob = Math.sin(time * 5 + item.seed) * 3;
+    const pulse = 1 + Math.sin(time * 7 + item.seed) * 0.08;
+    const blinking = item.life < 3.5 && Math.floor(time * 10) % 2 === 0;
+    if (blinking) return;
+
+    ctx.save();
+    ctx.translate(item.x, item.y + bob);
+    ctx.scale(pulse, pulse);
+
+    // Мягкое свечение
+    const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+    grad.addColorStop(0, item.meta.glow);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Подложка жетона с чёрным контуром
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = item.meta.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
+
+    if (item.type === 'medkit') {
+      // Аптечка: яркий зелёный крест
+      ctx.fillStyle = '#22c55e';
+      drawRoundedRect(ctx, -4, -10, 8, 20, 2);
+      ctx.fill();
+      drawRoundedRect(ctx, -10, -4, 20, 8, 2);
+      ctx.fill();
+    } else if (item.type === 'speed') {
+      // Молния ускорения
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(2, -11);
+      ctx.lineTo(-8, 1);
+      ctx.lineTo(-1, 1);
+      ctx.lineTo(-3, 11);
+      ctx.lineTo(8, -1);
+      ctx.lineTo(1, -1);
+      ctx.closePath();
+      ctx.fill();
+    } else if (item.type === 'infiniteAmmo') {
+      // Символ бесконечности / золотые патроны
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(-4.8, 0, 4.6, 0, Math.PI * 2);
+      ctx.arc(4.8, 0, 4.6, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (item.type === 'superLight') {
+      // Фонарик / луч солнца
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 7.5, Math.sin(a) * 7.5);
+        ctx.lineTo(Math.cos(a) * 11.5, Math.sin(a) * 11.5);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // ===== ВСПЫШКА ВЫСТРЕЛА =====
+  function drawMuzzleFlash(ctx, x, y, angle, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(14, -12);
+    ctx.lineTo(11, -4);
+    ctx.lineTo(28, 0);
+    ctx.lineTo(11, 4);
+    ctx.lineTo(14, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(10, -6);
+    ctx.lineTo(20, 0);
+    ctx.lineTo(10, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Главный метод отрисовки игрока
+  function drawPlayer(ctx, player) {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Эффект при рывке (dash)
+    if (player.dashTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = player.cfg.accent;
+      ctx.beginPath();
+      ctx.arc(-player.dashDirX * 14, -player.dashDirY * 14, player.radius + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Мигание при неуязвимости после урона
+    if (player.invulnTimer > 0 && player.dashTimer <= 0 && Math.floor(player.invulnTimer * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.55;
+    }
+
+    ctx.rotate(player.angle);
+
+    if (player.id === 'andrey') {
+      drawAndrey(ctx, player);
+    } else if (player.id === 'pasha') {
+      drawPasha(ctx, player);
+    } else {
+      drawLekha(ctx, player);
+    }
+
+    ctx.restore();
+
+    // Вспышка выстрела поверх ствола
+    if (player.muzzleTimer > 0) {
+      drawMuzzleFlash(ctx, player.muzzleX, player.muzzleY, player.angle, player.cfg.weapon.muzzleScale);
+    }
+  }
+
+  NB.Sprites = {
+    drawPlayer: drawPlayer,
+    drawBoris: drawBoris,
+    drawPickup: drawPickup,
+    drawMuzzleFlash: drawMuzzleFlash,
+    drawRoundedRect: drawRoundedRect
+  };
+})(window.NightBrawl = window.NightBrawl || {});
