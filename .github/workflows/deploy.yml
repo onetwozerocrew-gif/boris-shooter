@@ -30,7 +30,7 @@ jobs:
       - name: Prepare static site bundle
         run: |
           mkdir -p _site
-          cp index.html styles.css .nojekyll _site/
+          cp index.html styles.css manifest.json .nojekyll _site/
           cp -r src assets _site/
 
       - name: Upload artifact

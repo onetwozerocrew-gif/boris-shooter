@@ -152,7 +152,21 @@
 
       window.addEventListener('orientationchange', function () {
         setTimeout(function () { self.resize(); }, 80);
+        setTimeout(function () { self.resize(); }, 320);
       });
+
+      // Отслеживаем реальную видимую область в мобильном Safari/Chrome при появлении и скрытии адресной строки
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+          self.resize();
+        });
+        window.visualViewport.addEventListener('scroll', function () {
+          if (self.state === 'playing') {
+            window.scrollTo(0, 0);
+          }
+          self.resize();
+        });
+      }
 
       // Разблокировка Web Audio и включение тач-режима при первом касании
       window.addEventListener('touchstart', function () {
@@ -240,7 +254,6 @@
       const reloadBtn = document.getElementById('btn-mobile-reload');
       const ultBtn = document.getElementById('btn-mobile-ult');
       const mobileLayer = document.getElementById('mobile-controls');
-      const maxRadius = 40;
 
       // Блокируем double-tap zoom и pinch-zoom на мобильных (включая iOS Safari и Telegram WebView)
       document.addEventListener('dblclick', function (e) {
@@ -274,6 +287,7 @@
       });
 
       function updateLeftStick(clientX, clientY) {
+        const maxRadius = self.stickMaxRadius || 40;
         const rect = leftZone.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
@@ -286,7 +300,8 @@
           dy = (dy / dist) * maxRadius;
         }
 
-        leftKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
+        const invScale = 1 / (self.mobileScale || 1);
+        leftKnob.style.transform = 'translate(' + (dx * invScale).toFixed(1) + 'px, ' + (dy * invScale).toFixed(1) + 'px)';
 
         const mag = Math.min(1, dist / maxRadius);
         if (mag < 0.04) {
@@ -394,8 +409,24 @@
 
     resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.viewWidth = window.innerWidth;
-      this.viewHeight = window.innerHeight;
+      const vv = window.visualViewport;
+      this.viewWidth = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+      this.viewHeight = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
+
+      // Синхронизируем CSS-переменные с реальной видимой областью экрана (фикс обрезания низа в iOS Safari)
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--app-w', this.viewWidth + 'px');
+      rootStyle.setProperty('--app-h', this.viewHeight + 'px');
+
+      const menuScale = this.viewHeight < 540
+        ? Math.max(0.58, Math.min(1, Math.min((this.viewHeight - 10) / 374, (this.viewWidth - 20) / 760)))
+        : 1;
+      const mobileScale = Math.max(0.66, Math.min(1.04, Math.min(this.viewHeight / 385, this.viewWidth / 820)));
+      this.mobileScale = mobileScale;
+      this.stickMaxRadius = Math.round(40 * mobileScale);
+      rootStyle.setProperty('--menu-scale', menuScale.toFixed(3));
+      rootStyle.setProperty('--mobile-scale', mobileScale.toFixed(3));
+
       this.canvas.width = Math.floor(this.viewWidth * dpr);
       this.canvas.height = Math.floor(this.viewHeight * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -404,7 +435,7 @@
       // Поднимаем камеру повыше для лучшего обзора на ПК и телефонах
       if (this.isTouchDevice || this.viewHeight < 560) {
         const z = Math.min(this.viewWidth / 1280, this.viewHeight / 720);
-        this.zoom = Math.max(0.50, Math.min(0.76, z));
+        this.zoom = Math.max(0.46, Math.min(0.76, z));
       } else {
         this.zoom = 0.82;
       }

@@ -1,0 +1,17 @@
+{
+  "name": "Ночной замес",
+  "short_name": "Ночной замес",
+  "description": "2D Top-Down шутер выживание в темноте против Боксёра Бориса и Зомботькина",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#060812",
+  "theme_color": "#060812",
+  "icons": [
+    {
+      "src": "assets/portraits/boris.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

@@ -52,6 +52,7 @@
         mobileUltLabel: document.getElementById('mobile-ult-label'),
 
         soundButtons: document.querySelectorAll('.btn-sound'),
+        fullscreenButtons: document.querySelectorAll('.btn-fullscreen'),
 
         goScore: document.getElementById('go-score'),
         goBest: document.getElementById('go-best'),
@@ -161,6 +162,42 @@
         this.el.soundButtons[i].addEventListener('click', function () {
           NB.sound.toggle();
           self._syncSoundButtons();
+        });
+      }
+
+      // Кнопка полного экрана (показываем только там, где браузер поддерживает Fullscreen API)
+      const fsSupported = Boolean(
+        document.fullscreenEnabled ||
+        document.webkitFullscreenEnabled
+      );
+      for (let i = 0; i < this.el.fullscreenButtons.length; i++) {
+        const btn = this.el.fullscreenButtons[i];
+        if (!fsSupported) {
+          btn.classList.add('hidden');
+          continue;
+        }
+        btn.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+          if (!fsEl) {
+            const root = document.documentElement;
+            const req = root.requestFullscreen || root.webkitRequestFullscreen;
+            if (req) {
+              try {
+                const p = req.call(root);
+                if (p && typeof p.catch === 'function') p.catch(function () {});
+              } catch (err) {}
+            }
+          } else {
+            const ex = document.exitFullscreen || document.webkitExitFullscreen;
+            if (ex) {
+              try {
+                const p = ex.call(document);
+                if (p && typeof p.catch === 'function') p.catch(function () {});
+              } catch (err) {}
+            }
+          }
         });
       }
     }

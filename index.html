@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#060812" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Ночной замес — Top-Down Шутер</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -28,7 +30,10 @@
   <section id="menu-screen" class="overlay-screen">
     <div class="menu-topbar">
       <div class="record-chip">🏆 РЕКОРД: <span id="menu-highscore">0</span></div>
-      <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
+      <div class="topbar-actions">
+        <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
+        <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
+      </div>
     </div>
 
     <div class="menu-content">
@@ -92,6 +97,7 @@
           <span class="pill-label">СЧЁТ</span>
           <span id="score-num" class="pill-value">0</span>
         </div>
+        <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
         <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
       </div>
     </div>
