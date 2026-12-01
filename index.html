@@ -61,7 +61,7 @@
       </div>
 
       <div class="controls-strip mobile-controls-hint">
-        <span><b>Левый стик</b> — бег и поворот фонарика</span>
+        <span><b>Левая часть экрана</b> — плавающий стик (бег и поворот)</span>
         <span><b>Огонь</b> — выстрел / очередь</span>
         <span><b>Супер / ⚡ / R</b> — ульта, рывок, перезарядка</span>
       </div>
@@ -141,10 +141,10 @@
       </div>
     </div>
 
-    <!-- МОБИЛЬНОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ (ЛЕВЫЙ СТИК + КНОПКА ОГОНЬ) -->
+    <!-- МОБИЛЬНОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ (ПЛАВАЮЩИЙ СТИК + КНОПКА ОГОНЬ) -->
     <div id="mobile-controls" class="mobile-controls">
       <div id="joy-left" class="joystick-zone left">
-        <div class="joystick-base">
+        <div id="joy-left-base" class="joystick-base">
           <div id="joy-left-knob" class="joystick-knob"></div>
         </div>
       </div>
@@ -212,6 +212,22 @@
         <button id="btn-retry" type="button" class="comic-btn primary">РЕВАНШ</button>
         <button id="btn-change-char" type="button" class="comic-btn secondary">СМЕНИТЬ ПЕРСОНАЖА</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ПОДСКАЗКА ПОЛНОГО ЭКРАНА ДЛЯ IPHONE SAFARI -->
+  <section id="ios-fs-modal" class="ios-fs-modal hidden" role="dialog" aria-modal="true">
+    <div class="ios-fs-card">
+      <h3 class="ios-fs-title">⛶ ВЕСЬ ЭКРАН НА IPHONE</h3>
+      <p class="ios-fs-text">
+        Safari скрывает адресную строку и панели только при запуске с экрана «Домой»:
+      </p>
+      <ol class="ios-fs-steps">
+        <li>Нажми в Safari кнопку <b>«Поделиться» (⎋)</b></li>
+        <li>Выбери <b>«На экран „Домой“»</b> → <b>Добавить</b></li>
+        <li>Запусти <b>«Ночной замес»</b> с новой иконки — игра откроется на 100% экрана!</li>
+      </ol>
+      <button id="btn-ios-fs-close" type="button" class="comic-btn primary small">ПОНЯТНО</button>
     </div>
   </section>
 

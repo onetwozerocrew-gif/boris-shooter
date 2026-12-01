@@ -53,6 +53,8 @@
 
         soundButtons: document.querySelectorAll('.btn-sound'),
         fullscreenButtons: document.querySelectorAll('.btn-fullscreen'),
+        iosFsModal: document.getElementById('ios-fs-modal'),
+        iosFsCloseBtn: document.getElementById('btn-ios-fs-close'),
 
         goScore: document.getElementById('go-score'),
         goBest: document.getElementById('go-best'),
@@ -165,20 +167,51 @@
         });
       }
 
-      // Кнопка полного экрана (показываем только там, где браузер поддерживает Fullscreen API)
+      // Кнопка полного экрана: на Android/ПК — Fullscreen API, на iPhone Safari — подсказка «На экран Домой»
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone = Boolean(
+        window.navigator.standalone ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches)
+      );
       const fsSupported = Boolean(
         document.fullscreenEnabled ||
         document.webkitFullscreenEnabled
       );
+
+      const closeIosModal = function () {
+        if (self.el.iosFsModal) self.el.iosFsModal.classList.add('hidden');
+        if (NB.instance) NB.instance.pausedForModal = false;
+      };
+      if (this.el.iosFsCloseBtn) {
+        this.el.iosFsCloseBtn.addEventListener('click', function () {
+          NB.sound.playClick();
+          closeIosModal();
+        });
+      }
+      if (this.el.iosFsModal) {
+        this.el.iosFsModal.addEventListener('click', function (e) {
+          if (e.target === self.el.iosFsModal) closeIosModal();
+        });
+      }
+
       for (let i = 0; i < this.el.fullscreenButtons.length; i++) {
         const btn = this.el.fullscreenButtons[i];
-        if (!fsSupported) {
+        if (isStandalone || (!fsSupported && !isIOS)) {
           btn.classList.add('hidden');
           continue;
         }
         btn.addEventListener('click', function () {
           NB.sound.init();
           NB.sound.playClick();
+          if (isIOS && !fsSupported) {
+            if (self.el.iosFsModal) {
+              self.el.iosFsModal.classList.remove('hidden');
+              if (NB.instance) NB.instance.pausedForModal = true;
+            }
+            return;
+          }
           const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
           if (!fsEl) {
             const root = document.documentElement;

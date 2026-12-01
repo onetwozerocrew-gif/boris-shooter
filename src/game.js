@@ -45,6 +45,7 @@
 
       this.isTouchDevice = this._detectTouchDevice();
       this.pausedForRotate = false;
+      this.pausedForModal = false;
 
       this.input = {
         keys: { up: false, down: false, left: false, right: false },
@@ -60,7 +61,10 @@
       this._touchState = {
         leftId: null,
         fireId: null,
+        originX: 0,
+        originY: 0,
         leftZone: document.getElementById('joy-left'),
+        leftBase: document.getElementById('joy-left-base'),
         leftKnob: document.getElementById('joy-left-knob'),
         fireBtn: document.getElementById('btn-mobile-fire')
       };
@@ -106,6 +110,10 @@
       this.input.touchFire = false;
       if (this._touchState.leftKnob) {
         this._touchState.leftKnob.style.transform = 'translate(0px, 0px)';
+      }
+      if (this._touchState.leftBase) {
+        this._touchState.leftBase.style.left = '';
+        this._touchState.leftBase.style.top = '';
       }
       if (this._touchState.leftZone) {
         this._touchState.leftZone.classList.remove('active');
@@ -248,6 +256,7 @@
     _bindTouchControls() {
       const self = this;
       const leftZone = this._touchState.leftZone;
+      const leftBase = this._touchState.leftBase;
       const leftKnob = this._touchState.leftKnob;
       const fireBtn = this._touchState.fireBtn;
       const dashBtn = document.getElementById('btn-mobile-dash');
@@ -270,7 +279,7 @@
       document.addEventListener('touchend', function (e) {
         if (self.state !== 'playing') return;
         const now = Date.now();
-        if (now - lastTouchEnd <= 320 && !e.target.closest('.btn-sound')) {
+        if (now - lastTouchEnd <= 320 && !e.target.closest('.btn-sound, .btn-fullscreen, .ios-fs-modal')) {
           e.preventDefault();
         }
         lastTouchEnd = now;
@@ -279,42 +288,67 @@
       [this.canvas, mobileLayer].forEach(function (el) {
         if (!el) return;
         el.addEventListener('touchstart', function (e) {
-          if (self.state === 'playing') e.preventDefault();
+          if (self.state === 'playing' && !self.pausedForModal) e.preventDefault();
         }, { passive: false });
         el.addEventListener('touchmove', function (e) {
-          if (self.state === 'playing') e.preventDefault();
+          if (self.state === 'playing' && !self.pausedForModal) e.preventDefault();
         }, { passive: false });
       });
 
+      function placeBaseAt(screenX, screenY) {
+        if (!leftBase || !leftZone) return;
+        const rect = leftZone.getBoundingClientRect();
+        leftBase.style.left = (screenX - rect.left).toFixed(1) + 'px';
+        leftBase.style.top = (screenY - rect.top).toFixed(1) + 'px';
+      }
+
+      // Плавающий следящий стик: 100% скорость при выходе за окружность + плавное подтягивание центра
       function updateLeftStick(clientX, clientY) {
         const maxRadius = self.stickMaxRadius || 40;
-        const rect = leftZone.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        let dx = clientX - cx;
-        let dy = clientY - cy;
-        const dist = Math.hypot(dx, dy);
+        const followRadius = maxRadius * 1.15;
+        let ox = self._touchState.originX;
+        let oy = self._touchState.originY;
 
-        if (dist > maxRadius) {
-          dx = (dx / dist) * maxRadius;
-          dy = (dy / dist) * maxRadius;
+        let rawDx = clientX - ox;
+        let rawDy = clientY - oy;
+        let dist = Math.hypot(rawDx, rawDy);
+
+        // Если палец вышел дальше окружности, мягко подтягиваем центр стика за пальцем для мгновенного разворота
+        if (dist > followRadius && dist > 0.001) {
+          const excess = dist - followRadius;
+          ox += (rawDx / dist) * excess;
+          oy += (rawDy / dist) * excess;
+          ox = Math.max(24, Math.min(self.viewWidth * 0.54, ox));
+          oy = Math.max(66, Math.min(self.viewHeight - 24, oy));
+          self._touchState.originX = ox;
+          self._touchState.originY = oy;
+          placeBaseAt(ox, oy);
+
+          rawDx = clientX - ox;
+          rawDy = clientY - oy;
+          dist = Math.hypot(rawDx, rawDy);
         }
 
-        const invScale = 1 / (self.mobileScale || 1);
-        leftKnob.style.transform = 'translate(' + (dx * invScale).toFixed(1) + 'px, ' + (dy * invScale).toFixed(1) + 'px)';
-
-        const mag = Math.min(1, dist / maxRadius);
-        if (mag < 0.04) {
+        if (dist < 2) {
           self.input.moveX = 0;
           self.input.moveY = 0;
-        } else {
-          // Ускоренный отклик: персонаж сразу начинает двигаться и разворачиваться без вялости
-          const curved = Math.pow(mag, 0.78);
-          const nx = dx / (dist || 1);
-          const ny = dy / (dist || 1);
-          self.input.moveX = nx * curved;
-          self.input.moveY = ny * curved;
+          leftKnob.style.transform = 'translate(0px, 0px)';
+          return;
         }
+
+        // Единичный вектор направления ДО обрезки ручки — скорость за пределами круга всегда 100%!
+        const ux = rawDx / dist;
+        const uy = rawDy / dist;
+        const mag = Math.min(1, dist / maxRadius);
+        const speedFactor = mag >= 0.85 ? 1 : Math.pow(mag, 0.72);
+
+        self.input.moveX = ux * speedFactor;
+        self.input.moveY = uy * speedFactor;
+
+        const visualDist = Math.min(dist, maxRadius);
+        const invScale = 1 / (self.mobileScale || 1);
+        leftKnob.style.transform =
+          'translate(' + (ux * visualDist * invScale).toFixed(1) + 'px, ' + (uy * visualDist * invScale).toFixed(1) + 'px)';
       }
 
       if (leftZone && leftKnob) {
@@ -324,16 +358,20 @@
           NB.sound.init();
           if (self._touchState.leftId !== null) return;
           self._touchState.leftId = e.pointerId;
+          self._touchState.originX = Math.max(24, Math.min(self.viewWidth * 0.54, e.clientX));
+          self._touchState.originY = Math.max(66, Math.min(self.viewHeight - 24, e.clientY));
           leftZone.classList.add('active');
+          placeBaseAt(self._touchState.originX, self._touchState.originY);
+          leftKnob.style.transform = 'translate(0px, 0px)';
           try { leftZone.setPointerCapture(e.pointerId); } catch (err) {}
           updateLeftStick(e.clientX, e.clientY);
         });
 
-        leftZone.addEventListener('pointermove', function (e) {
+        const moveLeft = function (e) {
           if (e.pointerId !== self._touchState.leftId) return;
           e.preventDefault();
           updateLeftStick(e.clientX, e.clientY);
-        });
+        };
 
         const endLeft = function (e) {
           if (e.pointerId !== self._touchState.leftId) return;
@@ -342,9 +380,16 @@
           self.input.moveY = 0;
           leftZone.classList.remove('active');
           leftKnob.style.transform = 'translate(0px, 0px)';
+          if (leftBase) {
+            leftBase.style.left = '';
+            leftBase.style.top = '';
+          }
         };
-        leftZone.addEventListener('pointerup', endLeft);
-        leftZone.addEventListener('pointercancel', endLeft);
+
+        // Слушаем на window, чтобы палец не «терялся» при уходе за пределы левой половины экрана
+        window.addEventListener('pointermove', moveLeft, { passive: false });
+        window.addEventListener('pointerup', endLeft);
+        window.addEventListener('pointercancel', endLeft);
       }
 
       // Кнопка «ОГОНЬ»: одно нажатие — мгновенный выстрел, удержание — непрерывная очередь
@@ -448,9 +493,22 @@
       this.selectedCharId = charId || this.selectedCharId;
       this.arena.resetDecals();
 
-      // Пробуем зафиксировать горизонтальную ориентацию, если браузер поддерживает
-      if (this.isTouchDevice && screen.orientation && typeof screen.orientation.lock === 'function') {
-        screen.orientation.lock('landscape').catch(function () {});
+      // Автоматический вход в полный экран и фиксация горизонтальной ориентации на поддерживаемых смартфонах (Android)
+      if (this.isTouchDevice) {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (!fsEl) {
+          const rootEl = document.documentElement;
+          const reqFs = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+          if (reqFs) {
+            try {
+              const p = reqFs.call(rootEl);
+              if (p && typeof p.catch === 'function') p.catch(function () {});
+            } catch (err) {}
+          }
+        }
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          screen.orientation.lock('landscape').catch(function () {});
+        }
       }
 
       this.player = new NB.Entities.Player(
@@ -761,7 +819,7 @@
     _update(dt) {
       this.time += dt;
 
-      if (this.state !== 'playing' || !this.player || this.pausedForRotate) return;
+      if (this.state !== 'playing' || !this.player || this.pausedForRotate || this.pausedForModal) return;
 
       if (this.hitStopTimer > 0) {
         this.hitStopTimer -= dt;
