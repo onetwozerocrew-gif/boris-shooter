@@ -661,6 +661,27 @@ body.touch-mode.in-game .mobile-controls {
   display: block;
 }
 
+.fire-aim-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fef08a;
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 10px rgba(254, 240, 138, 0.95);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.08s ease;
+}
+
+.touch-action-btn.fire-btn.aiming .fire-aim-dot {
+  opacity: 1;
+}
+
 .touch-action-btn.dash-btn {
   right: 86px;
   bottom: 12px;
@@ -1444,13 +1465,12 @@ body.touch-mode.in-game .mobile-controls {
   }
 
   .pause-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     gap: 8px;
   }
 
   .pause-actions .comic-btn {
-    flex: 1 1 30%;
     padding: 9px 8px;
     font-size: 12px;
   }
@@ -1514,71 +1534,74 @@ body.touch-mode.in-game .mobile-controls {
   }
 }
 
-/* ===== МОБИЛЬНЫЙ HUD В БОЮ (НЕ МЕШАЕТ ДЖОЙСТИКАМ ВНИЗУ) ===== */
+/* ===== МОБИЛЬНЫЙ СИММЕТРИЧНЫЙ HUD В БОЮ (ЕДИНАЯ ВЫСОТА 44px И ШРИФТ «ВОЛНА») ===== */
 body.touch-mode .hud {
-  padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  padding: 0;
 }
 
-body.touch-mode .hud-pill {
-  padding: 4px 10px;
-  border-width: 2.5px;
-  border-radius: 11px;
-  gap: 6px;
-  box-shadow: 0 3px 0 var(--ink);
-}
-
-body.touch-mode .pill-label {
-  font-size: 10px;
-}
-
-body.touch-mode .pill-value {
-  font-size: 18px;
-}
-
-body.touch-mode .pill-sub {
-  font-size: 10.5px;
-}
-
+body.touch-mode .hud-top,
 body.touch-mode .hud-bottom {
-  position: absolute;
-  top: calc(44px * var(--mobile-scale, 1) + 4px);
-  left: max(12px, env(safe-area-inset-left));
-  right: max(12px, env(safe-area-inset-right));
-  bottom: auto;
-  align-items: flex-start;
+  position: static;
+  display: block;
   pointer-events: none;
 }
 
-body.touch-mode .wave-pill {
-  transform: scale(var(--mobile-scale, 1));
-  transform-origin: top left;
-}
-
-body.touch-mode .hud-top-right {
-  transform: scale(var(--mobile-scale, 1));
-  transform-origin: top right;
-}
-
-body.touch-mode .hud-hero-card {
-  min-width: 196px;
-  padding: 5px 9px;
-  gap: 8px;
-  border-width: 2.5px;
+/* Единый стиль заливки, рамки и высоты (44px) для всех плашек и верхних кнопок */
+body.touch-mode .hud-pill,
+body.touch-mode .hud-hero-card,
+body.touch-mode .hud-ammo-card {
+  height: 44px;
+  padding: 0 11px;
+  background: rgba(21, 27, 44, 0.92);
+  border: 2.5px solid var(--ink);
   border-radius: 12px;
   box-shadow: 0 3px 0 var(--ink);
+  display: flex;
+  align-items: center;
+}
+
+/* Ряд 1 слева: Герой (аватар + имя + HP) */
+body.touch-mode .hud-hero-card {
+  position: absolute;
+  top: 8px;
+  left: max(12px, env(safe-area-inset-left));
+  min-width: 190px;
+  gap: 8px;
   transform: scale(var(--mobile-scale, 1));
   transform-origin: top left;
 }
 
 body.touch-mode .hud-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border-width: 2.5px;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border-width: 2px;
+  flex-shrink: 0;
+}
+
+body.touch-mode .hud-hero-stats {
+  gap: 3px;
+}
+
+body.touch-mode .hud-hero-row {
+  line-height: 1;
+}
+
+/* Единый шрифт подписей — эталон «ВОЛНА» */
+body.touch-mode .pill-label,
+body.touch-mode .hud-name,
+body.touch-mode .ammo-label,
+body.touch-mode .pill-sub {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1;
 }
 
 body.touch-mode .hud-name {
-  font-size: 13px;
+  color: var(--text);
 }
 
 body.touch-mode .hud-weapon {
@@ -1586,7 +1609,7 @@ body.touch-mode .hud-weapon {
 }
 
 body.touch-mode .hp-track {
-  height: 16px;
+  height: 14px;
   border-width: 2px;
 }
 
@@ -1596,56 +1619,148 @@ body.touch-mode .ult-track {
 }
 
 body.touch-mode .bar-text {
-  font-size: 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
 }
 
-body.touch-mode .hud-ammo-card {
-  min-width: 112px;
-  padding: 4px 10px;
-  border-width: 2.5px;
-  border-radius: 12px;
-  box-shadow: 0 3px 0 var(--ink);
+/* Ряд 2 слева: Волна + Врагов */
+body.touch-mode .wave-pill {
+  position: absolute;
+  top: calc(8px + 44px * var(--mobile-scale, 1) + 6px);
+  left: max(12px, env(safe-area-inset-left));
+  gap: 7px;
+  transform: scale(var(--mobile-scale, 1));
+  transform-origin: top left;
+}
+
+/* Единый шрифт чисел/значений — эталон «ВОЛНА» */
+body.touch-mode .pill-value,
+body.touch-mode .ammo-value {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 17px;
+  line-height: 1;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+body.touch-mode .pill-sub {
+  color: #f87171;
+  margin-left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+body.touch-mode .pill-sub b {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 17px;
+  line-height: 1;
+  color: #f87171;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+/* Ряд 1 справа: Счёт + Полный экран + крупная Пауза в самом углу */
+body.touch-mode .hud-top-right {
+  position: absolute;
+  top: 8px;
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
   transform: scale(var(--mobile-scale, 1));
   transform-origin: top right;
 }
 
-body.touch-mode .ammo-label {
-  font-size: 9px;
+body.touch-mode .score-pill {
+  gap: 7px;
+}
+
+body.touch-mode .hud-top-right .btn-fullscreen,
+body.touch-mode .hud-top-right .btn-pause {
+  height: 44px;
+  padding: 0 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+body.touch-mode .hud-top-right .btn-fullscreen {
+  min-width: 44px;
+  font-size: 16px;
+}
+
+body.touch-mode .hud-top-right .btn-pause {
+  min-width: 52px;
+  font-size: 20px;
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  color: var(--gold);
+}
+
+/* Ряд 2 справа: Патроны (горизонтально в одну линию, высота ровно 44px) */
+body.touch-mode .hud-ammo-card {
+  position: absolute;
+  top: calc(8px + 44px * var(--mobile-scale, 1) + 6px);
+  right: max(12px, env(safe-area-inset-right));
+  min-width: auto;
+  gap: 8px;
+  text-align: left;
+  overflow: hidden;
+  transform: scale(var(--mobile-scale, 1));
+  transform-origin: top right;
+}
+
+body.touch-mode .ammo-hint {
+  display: none;
 }
 
 body.touch-mode .ammo-value {
-  font-size: 18px;
+  color: var(--gold);
 }
 
 body.touch-mode .ammo-value.infinite {
   font-size: 22px;
 }
 
+body.touch-mode .reload-track {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 3px;
+  height: 5px;
+  margin-top: 0;
+  border-width: 1px;
+}
+
 body.touch-mode .boss-bar {
-  position: fixed;
+  position: absolute;
   top: 8px;
   left: 50%;
-  transform: translateX(-50%);
-  min-width: 220px;
-  max-width: 290px;
-  padding: 4px 10px;
+  transform: translateX(-50%) scale(var(--mobile-scale, 1));
+  transform-origin: top center;
+  height: 44px;
+  min-width: 210px;
+  max-width: 270px;
+  padding: 0 10px;
   gap: 8px;
   border-width: 2.5px;
   border-radius: 12px;
 }
 
 body.touch-mode .boss-avatar {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 
 body.touch-mode .boss-bar-header {
-  font-size: 10.5px;
+  font-size: 10px;
   margin-bottom: 3px;
 }
 
 body.touch-mode .boss-track {
-  height: 11px;
+  height: 10px;
   border-width: 2px;
 }
 

@@ -57,6 +57,8 @@
         useTouch: this.isTouchDevice,
         moveX: 0,
         moveY: 0,
+        aimActive: false,
+        aimAngle: 0,
         touchFire: false
       };
 
@@ -65,10 +67,13 @@
         fireId: null,
         originX: 0,
         originY: 0,
+        fireOriginX: 0,
+        fireOriginY: 0,
         leftZone: document.getElementById('joy-left'),
         leftBase: document.getElementById('joy-left-base'),
         leftKnob: document.getElementById('joy-left-knob'),
-        fireBtn: document.getElementById('btn-mobile-fire')
+        fireBtn: document.getElementById('btn-mobile-fire'),
+        fireAimDot: document.getElementById('fire-aim-dot')
       };
 
       this.viewWidth = window.innerWidth;
@@ -111,6 +116,7 @@
       this._touchState.fireId = null;
       this.input.moveX = 0;
       this.input.moveY = 0;
+      this.input.aimActive = false;
       this.input.touchFire = false;
       if (this._touchState.leftKnob) {
         this._touchState.leftKnob.style.transform = 'translate(0px, 0px)';
@@ -123,7 +129,10 @@
         this._touchState.leftZone.classList.remove('active');
       }
       if (this._touchState.fireBtn) {
-        this._touchState.fireBtn.classList.remove('firing');
+        this._touchState.fireBtn.classList.remove('firing', 'aiming');
+      }
+      if (this._touchState.fireAimDot) {
+        this._touchState.fireAimDot.style.transform = 'translate(0px, 0px)';
       }
     }
 
@@ -530,30 +539,72 @@
         window.addEventListener('pointercancel', endLeft);
       }
 
-      // Кнопка «ОГОНЬ»: одно нажатие — мгновенный выстрел, удержание — непрерывная очередь
+      // Кнопка «ОГОНЬ»: тап = выстрел по ходу бега, удержание = очередь, сдвиг пальца = свободный прицел на 360°!
       if (fireBtn) {
+        const fireAimDot = this._touchState.fireAimDot;
         fireBtn.addEventListener('pointerdown', function (e) {
           e.preventDefault();
           self._enableTouchMode();
           NB.sound.init();
           if (self._touchState.fireId !== null) return;
           self._touchState.fireId = e.pointerId;
+          self._touchState.fireOriginX = e.clientX;
+          self._touchState.fireOriginY = e.clientY;
           self.input.touchFire = true;
+          self.input.aimActive = false;
           fireBtn.classList.add('firing');
+          fireBtn.classList.remove('aiming');
           try { fireBtn.setPointerCapture(e.pointerId); } catch (err) {}
-          if (self.state === 'playing' && self.player && !self.pausedForRotate) {
+          if (self.state === 'playing' && self.player && !self.pausedForRotate && !self.pausedByUser) {
             self.player.tryShoot(self);
           }
         });
+
+        const moveFire = function (e) {
+          if (e.pointerId !== self._touchState.fireId) return;
+          e.preventDefault();
+          let dx = e.clientX - self._touchState.fireOriginX;
+          let dy = e.clientY - self._touchState.fireOriginY;
+          let dist = Math.hypot(dx, dy);
+
+          // Мягко подтягиваем опорную точку прицела при сильном уводе пальца для быстрого разворота на 180°
+          const followAimR = 52;
+          if (dist > followAimR && dist > 0.001) {
+            const excess = dist - followAimR;
+            self._touchState.fireOriginX += (dx / dist) * excess;
+            self._touchState.fireOriginY += (dy / dist) * excess;
+            dx = e.clientX - self._touchState.fireOriginX;
+            dy = e.clientY - self._touchState.fireOriginY;
+            dist = Math.hypot(dx, dy);
+          }
+
+          if (dist >= 10) {
+            const ang = Math.atan2(dy, dx);
+            self.input.aimActive = true;
+            self.input.aimAngle = ang;
+            fireBtn.classList.add('aiming');
+            if (fireAimDot) {
+              const r = 34;
+              fireAimDot.style.transform =
+                'translate(' + (Math.cos(ang) * r).toFixed(1) + 'px, ' + (Math.sin(ang) * r).toFixed(1) + 'px)';
+            }
+          }
+        };
 
         const endFire = function (e) {
           if (e.pointerId !== self._touchState.fireId) return;
           self._touchState.fireId = null;
           self.input.touchFire = false;
-          fireBtn.classList.remove('firing');
+          self.input.aimActive = false;
+          fireBtn.classList.remove('firing', 'aiming');
+          if (fireAimDot) {
+            fireAimDot.style.transform = 'translate(0px, 0px)';
+          }
         };
-        fireBtn.addEventListener('pointerup', endFire);
-        fireBtn.addEventListener('pointercancel', endFire);
+
+        window.addEventListener('pointermove', moveFire, { passive: false });
+        window.addEventListener('pointerup', endFire);
+        window.addEventListener('pointercancel', endFire);
       }
 
       if (dashBtn) {

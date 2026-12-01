@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Ночной замес — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -63,8 +63,8 @@
       </div>
 
       <div class="controls-strip mobile-controls-hint">
-        <span><b>Левая часть экрана</b> — плавающий стик (бег и поворот)</span>
-        <span><b>Огонь</b> — выстрел / очередь</span>
+        <span><b>Левая часть</b> — бег</span>
+        <span><b>Огонь (тяни)</b> — стрельба и прицел 360°</span>
         <span><b>Супер / ⚡ / R</b> — ульта, рывок, перезарядка</span>
       </div>
     </div>
@@ -99,9 +99,8 @@
           <span class="pill-label">СЧЁТ</span>
           <span id="score-num" class="pill-value">0</span>
         </div>
-        <button id="btn-pause" type="button" class="comic-btn small btn-pause" title="Пауза [Esc / P]" aria-label="Пауза">⏸</button>
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
-        <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
+        <button id="btn-pause" type="button" class="comic-btn small btn-pause" title="Пауза [Esc / P]" aria-label="Пауза">⏸</button>
       </div>
     </div>
 
@@ -169,6 +168,7 @@
         </button>
 
         <button id="btn-mobile-fire" type="button" class="touch-action-btn fire-btn" aria-label="Стрелять">
+          <span id="fire-aim-dot" class="fire-aim-dot"></span>
           <svg class="fire-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.4" />
             <circle cx="12" cy="12" r="2.2" fill="currentColor" />
@@ -203,6 +203,7 @@
 
       <div class="pause-actions">
         <button id="btn-resume" type="button" class="comic-btn primary">ПРОДОЛЖИТЬ</button>
+        <button type="button" class="comic-btn dark btn-sound">🔊 Звук: ВКЛ</button>
         <button id="btn-pause-restart" type="button" class="comic-btn secondary">ЗАНОВО</button>
         <button id="btn-pause-menu" type="button" class="comic-btn dark">СМЕНИТЬ ПЕРСОНАЖА</button>
       </div>
@@ -264,14 +265,14 @@
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js?v=6"></script>
-  <script src="src/audio.js?v=6"></script>
-  <script src="src/sprites.js?v=6"></script>
-  <script src="src/arena.js?v=6"></script>
-  <script src="src/lighting.js?v=6"></script>
-  <script src="src/entities.js?v=6"></script>
-  <script src="src/game.js?v=6"></script>
-  <script src="src/ui.js?v=6"></script>
-  <script src="src/main.js?v=6"></script>
+  <script src="src/config.js?v=7"></script>
+  <script src="src/audio.js?v=7"></script>
+  <script src="src/sprites.js?v=7"></script>
+  <script src="src/arena.js?v=7"></script>
+  <script src="src/lighting.js?v=7"></script>
+  <script src="src/entities.js?v=7"></script>
+  <script src="src/game.js?v=7"></script>
+  <script src="src/ui.js?v=7"></script>
+  <script src="src/main.js?v=7"></script>
 </body>
 </html>

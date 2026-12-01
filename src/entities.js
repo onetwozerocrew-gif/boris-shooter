@@ -156,9 +156,11 @@
         }
       }
 
-      // Прицеливание: на телефоне сверхбыстрый поворот (+30%) по левому стику, на ПК — по курсору мыши
+      // Прицеливание: на телефоне — сдвиг пальца на кнопке «ОГОНЬ» (360° независимо от бега), иначе поворот за левым стиком
       if (input.useTouch) {
-        if (stickLen > 0.04) {
+        if (input.aimActive) {
+          this.angle = lerpAngle(this.angle, input.aimAngle, dt * 34);
+        } else if (stickLen > 0.04) {
           this.angle = lerpAngle(this.angle, Math.atan2(my, mx), dt * 24);
         }
       } else {
@@ -167,7 +169,7 @@
         const worldMouseY = input.mouseY / zoom + camera.y;
         this.angle = Math.atan2(worldMouseY - this.y, worldMouseX - this.x);
       }
-      this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * (input.useTouch ? 32 : 16));
+      this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * (input.useTouch ? 34 : 16));
 
       // Небольшой пассивный дозаряд супер-силы, чтобы шкала ощущалась живой
       if (this.ultActiveTimer > 0) {
