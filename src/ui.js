@@ -25,6 +25,7 @@
         btnPlay: document.getElementById('btn-play'),
         btnContinue: document.getElementById('btn-continue'),
         menuHighScore: document.getElementById('menu-highscore'),
+        appVersion: document.getElementById('app-version'),
 
         btnPause: document.getElementById('btn-pause'),
         pauseSub: document.getElementById('pause-sub'),
@@ -87,6 +88,9 @@
       this._renderCharacterCards();
       this._bindButtons();
       this._syncSoundButtons();
+      if (this.el.appVersion && NB.CONFIG.VERSION) {
+        this.el.appVersion.textContent = NB.CONFIG.VERSION;
+      }
 
       if (this.el.bossAvatar) {
         this.el.bossAvatar.src = NB.CONFIG.ENEMY.portrait;
@@ -460,19 +464,24 @@
       this.el.goKills.textContent = String(summary.kills);
       this.el.goRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
 
+      const isFireman = summary.killerKind === 'fireman';
       const isMachinist = summary.killerKind === 'machinist';
       const isZombotkin = summary.killerKind === 'zombotkin';
       if (this.el.goBorisAvatar) {
-        this.el.goBorisAvatar.src = isMachinist
-          ? NB.CONFIG.MACHINIST.portrait
-          : (isZombotkin ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait);
+        this.el.goBorisAvatar.src = isFireman
+          ? NB.CONFIG.FIREMAN.portrait
+          : (isMachinist
+            ? NB.CONFIG.MACHINIST.portrait
+            : (isZombotkin ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait));
       }
       if (this.el.goSub) {
-        this.el.goSub.textContent = isMachinist
-          ? 'Машинист переехал тебя на своём поезде'
-          : (isZombotkin
-            ? 'Желчеплюй растворил тебя в кислоте'
-            : 'Боксёр Борис отправил тебя в нокаут');
+        this.el.goSub.textContent = isFireman
+          ? 'Пожарник превратил тебя в уголёк'
+          : (isMachinist
+            ? 'Машинист переехал тебя своим поездом'
+            : (isZombotkin
+              ? 'Желчеплюй растворил тебя в кислоте'
+              : 'Боксёр Борис отправил тебя в нокаут'));
       }
       this.updateHighScore(summary.highScore);
     }
@@ -587,22 +596,28 @@
         this._lastBuffsHtml = buffsHtml;
       }
 
-      // Полоска Босса (Босс-Борис, Босс-Желчеплюй или Босс-Машинист)
+      // Полоска Босса (Борис, Желчеплюй, Машинист или Пожарник)
       if (activeBoss) {
+        const isFiremanBoss = activeBoss.kind === 'fireman';
         const isMachinistBoss = activeBoss.kind === 'machinist';
         const isZBoss = activeBoss.kind === 'zombotkin';
         this.el.bossBar.classList.remove('hidden');
         this.el.bossBar.classList.toggle('zombotkin', isZBoss);
         this.el.bossBar.classList.toggle('machinist', isMachinistBoss);
+        this.el.bossBar.classList.toggle('fireman', isFiremanBoss);
         if (this.el.bossTitle) {
-          this.el.bossTitle.textContent = isMachinistBoss
-            ? '🚂 БОСС-МАШИНИСТ'
-            : (isZBoss ? '☣ БОСС-ЖЕЛЧЕПЛЮЙ' : '🥊 БОСС-БОРИС');
+          this.el.bossTitle.textContent = isFiremanBoss
+            ? '🔥 БОСС-ПОЖАРНИК'
+            : (isMachinistBoss
+              ? '🚂 БОСС-МАШИНИСТ'
+              : (isZBoss ? '☣ БОСС-ЖЕЛЧЕПЛЮЙ' : '🥊 БОСС-БОРИС'));
         }
         if (this.el.bossAvatar) {
-          const targetSrc = isMachinistBoss
-            ? NB.CONFIG.MACHINIST.portrait
-            : (isZBoss ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait);
+          const targetSrc = isFiremanBoss
+            ? NB.CONFIG.FIREMAN.portrait
+            : (isMachinistBoss
+              ? NB.CONFIG.MACHINIST.portrait
+              : (isZBoss ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait));
           if (this._lastBossAvatar !== targetSrc) {
             this.el.bossAvatar.src = targetSrc;
             this._lastBossAvatar = targetSrc;

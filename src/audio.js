@@ -334,6 +334,14 @@
       this._playTone('triangle', 248, 244, 0.52, 0.13, 0.03);
       this._playNoise(0.38, 'bandpass', 1100, 520, 0.18);
     }
+
+    playFireBreath() {
+      if (!this._canPlay()) return;
+      // Резкий огненный выдох + потрескивание пламени
+      this._playNoise(0.34, 'bandpass', 950, 260, 0.24);
+      this._playTone('sawtooth', 260, 95, 0.28, 0.14, 0);
+      this._playTone('triangle', 520, 180, 0.18, 0.1, 0.04);
+    }
   }
 
   NB.sound = new SoundEngine();

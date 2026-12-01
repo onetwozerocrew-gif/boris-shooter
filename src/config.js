@@ -3,6 +3,7 @@
 
   // Глобальные параметры игры и баланс персонажей
   NB.CONFIG = {
+    VERSION: 'v1.11',
     STORAGE_KEY: 'night_brawl_highscore_v1',
     SAVE_KEY: 'night_brawl_run_save_v1',
     STATS_KEY: 'night_brawl_stats_v1',
@@ -34,10 +35,10 @@
       invulnDuration: 0.22
     },
 
-    // Пропорциональный рост статов героев за каждую волну (сохраняет сложность, но не даёт отставать от врагов)
+    // Пропорциональный рост статов героев за каждую волну (сдержанный, чтобы боссы оставались опасными)
     PLAYER_SCALING: {
-      hpPerWave: 0.08,
-      damagePerWave: 0.11
+      hpPerWave: 0.04,
+      damagePerWave: 0.05
     },
 
     CHARACTERS: {
@@ -82,7 +83,7 @@
           name: 'Круговорот пирожков',
           shortName: 'ПИРОЖКИ',
           icon: '🥟',
-          chargeMax: 340,
+          chargeMax: 442,
           chargePerKill: 46,
           duration: 3.6,
           color: '#f59e0b'
@@ -130,7 +131,7 @@
           name: 'Истошный крик',
           shortName: 'КРИК',
           icon: '📢',
-          chargeMax: 600,
+          chargeMax: 780,
           chargePerKill: 42,
           duration: 3.6,
           color: '#ef4444'
@@ -178,7 +179,7 @@
           name: 'Призыв братвы',
           shortName: 'БРАТВА',
           icon: '🚘',
-          chargeMax: 600,
+          chargeMax: 780,
           chargePerKill: 42,
           duration: 3.5,
           color: '#c084fc'
@@ -228,7 +229,7 @@
           name: 'Сила степей',
           shortName: 'КОРСАКИ',
           icon: '🦊',
-          chargeMax: 560,
+          chargeMax: 728,
           chargePerKill: 44,
           duration: 0.6,
           foxCount: 3,
@@ -321,6 +322,31 @@
       bossTrainDuration: 1.65,
       bossTrainCooldown: 5.4,
       bossScore: 2200
+    },
+
+    FIREMAN: {
+      name: 'Пожарник',
+      bossName: 'БОСС-ПОЖАРНИК',
+      portrait: 'assets/portraits/fireman.jpg?v=11',
+      bossWaveInterval: 12,
+      bossRadius: 17,
+      bossBaseHp: 2100,
+      bossHpPerEncounter: 550,
+      bossBaseSpeed: 215,
+      bossContactDamage: 20,
+      bossFireballDamage: 24,
+      bossFireballSpeed: 520,
+      bossFireballCount: 5,
+      bossFireballCone: 0.78,
+      bossFireRange: 490,
+      bossPreferredDist: 210,
+      bossSpitCooldown: 2.2,
+      bossFireZoneDamage: 12,
+      bossFireZoneRadius: 46,
+      bossFireZoneDuration: 5.5,
+      bossBurnDamage: 6,
+      bossBurnTicks: 3,
+      bossScore: 2800
     },
 
     PICKUPS: {

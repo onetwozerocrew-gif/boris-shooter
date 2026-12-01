@@ -1861,11 +1861,223 @@
     ctx.restore();
   }
 
+  // ===== БОСС-ПОЖАРНИК: меньше игрока, шустрый, в сером поло, плюётся конусом огненных шаров =====
+  function drawFireman(ctx, e, vis, time) {
+    const t = time || 0;
+    const isWindup = e.state === 'fire_windup';
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.86, Math.min(1, vis * 1.15));
+
+    // Ярко-огненная пульсирующая аура (хорошо выделяет маленького босса в темноте)
+    const auraPulse = 1 + Math.sin(t * 14) * 0.1;
+    ctx.fillStyle = isWindup ? 'rgba(239, 68, 68, 0.34)' : 'rgba(249, 115, 22, 0.24)';
+    ctx.strokeStyle = isWindup ? 'rgba(254, 240, 138, 0.92)' : 'rgba(251, 146, 60, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26 * auraPulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Во время замаха перед залпом рисуем огненный предупреждающий конус
+    if (isWindup) {
+      const coneLen = 190;
+      const halfCone = 0.42;
+      ctx.save();
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.arc(10, 0, coneLen, -halfCone, halfCone);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Компактный масштаб (меньше игрового персонажа!)
+    ctx.scale(0.78, 0.78);
+
+    const walk = e.walkTime * 15;
+    drawShadow(ctx, 20, 18);
+    drawFeet(ctx, walk, true, '#111827', '#111827', 10.5);
+
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+
+    // Торс в тёмно-сером поло с белой окантовкой на воротнике и рукавах
+    ctx.fillStyle = e.hitFlash > 0 ? '#fef08a' : '#4b5563';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 14.5, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Белая окантовка воротника поло
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(1, 0, 12.2, -1.2, 1.2);
+    ctx.stroke();
+
+    // Яркий значок огня на груди
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(6, 7, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Руки в сером поло с горящими кулаками
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    ctx.fillStyle = '#f3bfa0';
+    drawRoundedRect(ctx, 4, -18, 15, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 4, 11, 15, 7, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Язычки пламени на руках
+    const fl = 4 + Math.sin(t * 22) * 1.4;
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(19, -14.5, fl, 0, Math.PI * 2);
+    ctx.arc(19, 14.5, fl, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(19.5, -14.5, fl * 0.5, 0, Math.PI * 2);
+    ctx.arc(19.5, 14.5, fl * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Голова Пожарника: короткая русая стрижка «ёжиком» и задорный взгляд
+    ctx.fillStyle = e.hitFlash > 0 ? '#fef9c3' : '#f3c1a0';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(1, 0, 11.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Короткие светло-русые волосы
+    ctx.fillStyle = '#92795e';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 10.6, Math.PI * 0.38, Math.PI * 1.62);
+    ctx.quadraticCurveTo(3.5, -4, 4.2, 0);
+    ctx.quadraticCurveTo(3.5, 4, 2, 8.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Светящиеся огнём задорные глаза
+    ctx.fillStyle = isWindup ? '#fde047' : '#111827';
+    ctx.beginPath();
+    ctx.arc(7.6, -3.5, 1.8, 0, Math.PI * 2);
+    ctx.arc(7.6, 3.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Разгорающийся огненный шар у рта перед плевком
+    if (isWindup) {
+      const p = 0.8 + Math.sin(t * 32) * 0.25;
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(15, 0, 7.5 * p, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(15.5, 0, 4 * p, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // ===== ОГНЕННЫЙ ШАР ПОЖАРНИКА =====
+  function drawFireball(ctx, fb, time) {
+    const t = time || 0;
+    ctx.save();
+    ctx.translate(fb.x, fb.y);
+    ctx.rotate(fb.angle);
+
+    // Огненный хвост
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(-10, 0, fb.radius * 1.65, fb.radius * 0.88, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Внешний шар пламени с чёрным комиксным контуром
+    const pulse = 1 + Math.sin(t * 30 + fb.x * 0.05) * 0.1;
+    ctx.fillStyle = '#f97316';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, fb.radius * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Раскалённая жёлто-белая сердцевина
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(2, 0, fb.radius * 0.54, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // ===== ГОРЯЩИЙ ОЧАГ ПЛАМЕНИ НА ЗЕМЛЕ =====
+  function drawFireZone(ctx, fz, time) {
+    const fade = Math.min(1, fz.life / 1.1);
+    const t = time || 0;
+    ctx.save();
+    ctx.translate(fz.x, fz.y);
+    ctx.globalAlpha = fade * 0.9;
+
+    // Обгоревшее основание с тлеющими краями
+    ctx.fillStyle = 'rgba(124, 45, 18, 0.56)';
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, fz.radius, fz.radius * 0.82, fz.rot, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Колышущиеся языки огня внутри очага
+    for (let i = 0; i < 6; i++) {
+      const a = fz.seed + (i / 6) * Math.PI * 2 + Math.sin(t * 5 + i) * 0.15;
+      const dist = (i % 2 === 0 ? 0.45 : 0.22) * fz.radius;
+      const fx = Math.cos(a) * dist;
+      const fy = Math.sin(a) * dist * 0.8;
+      const h = 11 + Math.abs(Math.sin(t * 10 + i * 1.9 + fz.seed)) * 10;
+
+      ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(fx - 7, fy + 4);
+      ctx.quadraticCurveTo(fx, fy - h, fx + 7, fy + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(fx - 3.5, fy + 3);
+      ctx.quadraticCurveTo(fx, fy - h * 0.55, fx + 3.5, fy + 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   NB.Sprites = {
     drawPlayer: drawPlayer,
     drawBoris: drawBoris,
     drawZombotkin: drawZombotkin,
     drawMachinist: drawMachinist,
+    drawFireman: drawFireman,
+    drawFireball: drawFireball,
+    drawFireZone: drawFireZone,
     drawCorsacFox: drawCorsacFox,
     drawSpitProjectile: drawSpitProjectile,
     drawToxicPuddle: drawToxicPuddle,

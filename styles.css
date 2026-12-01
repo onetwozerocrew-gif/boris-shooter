@@ -1138,6 +1138,38 @@ body.touch-mode.in-game .mobile-controls {
   background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
 }
 
+.boss-bar.fireman {
+  border-color: #ef4444;
+  background: rgba(38, 12, 10, 0.95);
+  box-shadow: 0 5px 0 var(--ink), 0 0 28px rgba(239, 68, 68, 0.55);
+}
+
+.boss-bar.fireman .boss-title {
+  color: #fde047;
+}
+
+.boss-bar.fireman .boss-fill {
+  background: linear-gradient(180deg, #fef08a 0%, #f97316 55%, #dc2626 100%);
+}
+
+/* Пометка актуальной версии на стартовом экране */
+.app-version {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 25;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 20, 36, 0.82);
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  user-select: none;
+}
+
 .bar-text {
   position: absolute;
   inset: 0;

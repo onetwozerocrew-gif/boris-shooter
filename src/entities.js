@@ -72,6 +72,11 @@
       this.knockVx = 0;
       this.knockVy = 0;
 
+      // Эффект поджога от Пожарника
+      this.burnTicks = 0;
+      this.burnTickTimer = 0;
+      this.burnDamage = 6;
+
       // Супер-способность (ульта)
       this.ultMax = cfg.ultimate.chargeMax;
       this.ultCharge = 0;
@@ -187,6 +192,32 @@
         this.angle = Math.atan2(worldMouseY - this.y, worldMouseX - this.x);
       }
       this.lightAngle = lerpAngle(this.lightAngle, this.angle, dt * (input.useTouch ? 34 : 16));
+
+      // Эффект горения от огня Пожарника
+      if (this.burnTicks > 0 && this.hp > 0) {
+        if (Math.random() < 0.35) {
+          game.spawnParticle(
+            this.x + (Math.random() - 0.5) * 20,
+            this.y + (Math.random() - 0.5) * 20,
+            (Math.random() - 0.5) * 45,
+            -55 - Math.random() * 55,
+            3.6 + Math.random() * 2,
+            Math.random() < 0.5 ? '#f97316' : '#fde047',
+            0.24
+          );
+        }
+        this.burnTickTimer -= dt;
+        if (this.burnTickTimer <= 0) {
+          this.burnTicks -= 1;
+          this.burnTickTimer = 0.75;
+          if (this.dashTimer <= 0) {
+            this.hp = Math.max(0, this.hp - this.burnDamage);
+            game.lastKillerKind = 'fireman';
+            game.damageFlash = Math.max(game.damageFlash, 0.2);
+            game.spawnText(this.x, this.y - 28, '🔥 -' + this.burnDamage, '#fb923c', 17);
+          }
+        }
+      }
 
       // Небольшой пассивный дозаряд супер-силы, чтобы шкала ощущалась живой
       if (this.ultActiveTimer > 0) {
@@ -417,6 +448,14 @@
       }
     }
 
+    ignite(ticks, dmg) {
+      this.burnTicks = Math.max(this.burnTicks, ticks || 3);
+      this.burnDamage = dmg || 6;
+      if (this.burnTickTimer <= 0) {
+        this.burnTickTimer = 0.65;
+      }
+    }
+
     takeDamage(amount, fromX, fromY, game, killerKind) {
       if (this.invulnTimer > 0) return false;
       this.hp = Math.max(0, this.hp - amount);
@@ -577,7 +616,18 @@
       this.isBoss = Boolean(isBoss);
       this.kind = kind || 'boris';
 
-      if (this.kind === 'machinist') {
+      if (this.kind === 'fireman') {
+        const fCfg = NB.CONFIG.FIREMAN;
+        const enc = Math.max(1, Math.floor(wave / fCfg.bossWaveInterval));
+        this.radius = fCfg.bossRadius;
+        this.maxHp = Math.round(fCfg.bossBaseHp + (enc - 1) * fCfg.bossHpPerEncounter);
+        this.speed = Math.min(255, fCfg.bossBaseSpeed + (enc - 1) * 12);
+        this.damage = fCfg.bossContactDamage;
+        this.fireballDamage = fCfg.bossFireballDamage;
+        this.scoreValue = fCfg.bossScore;
+        this.fireCooldown = 1.1;
+        this.strafeFlipTimer = 1.6;
+      } else if (this.kind === 'machinist') {
         const mCfg = NB.CONFIG.MACHINIST;
         const enc = Math.max(1, Math.floor(wave / mCfg.bossWaveInterval));
         this.radius = mCfg.bossRadius;
@@ -717,6 +767,12 @@
         return;
       }
 
+      // Логика босса Пожарника (маленький, юркий, плюётся огненными шарами в конусе и поджигает арену)
+      if (this.kind === 'fireman') {
+        this._updateFireman(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY);
+        return;
+      }
+
       // Логика босса Машиниста (медленный шаг, тяжёлый удар, глоток из бутылки и заезд на поезде)
       if (this.kind === 'machinist') {
         this._updateMachinist(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY);
@@ -827,6 +883,127 @@
             20
           );
         }
+      }
+    }
+
+    _updateFireman(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY) {
+      const fCfg = NB.CONFIG.FIREMAN;
+      if (this.fireCooldown > 0) this.fireCooldown -= dt;
+      this.strafeFlipTimer -= dt;
+      if (this.strafeFlipTimer <= 0) {
+        this.strafeSign = -this.strafeSign;
+        this.strafeFlipTimer = 1.3 + Math.random() * 1.1;
+      }
+
+      this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 13);
+
+      // Лёгкие огненные искры за шустрым Пожарником
+      if (Math.random() < 0.35) {
+        game.spawnParticle(
+          this.x + (Math.random() - 0.5) * 14,
+          this.y + (Math.random() - 0.5) * 14,
+          (Math.random() - 0.5) * 50,
+          -35 - Math.random() * 40,
+          3.2,
+          Math.random() < 0.5 ? '#f97316' : '#fde047',
+          0.22
+        );
+      }
+
+      if (this.state === 'fire_windup') {
+        this.stateTimer -= dt;
+        // Во время короткого замаха продолжает чуть смещаться вбок
+        const sx = -ny * this.strafeSign * this.speed * 0.45;
+        const sy = nx * this.strafeSign * this.speed * 0.45;
+        this.x += (sx + this.knockVx * 0.4) * dt;
+        this.y += (sy + this.knockVy * 0.4) * dt;
+        this.walkTime += dt * 1.1;
+
+        if (this.stateTimer <= 0) {
+          this._fireFireballs(player, game);
+          this.state = 'chase';
+          this.fireCooldown = fCfg.bossSpitCooldown;
+          this.strafeSign = -this.strafeSign;
+        }
+      } else {
+        // Быстрое маневрирование: на дальняке сближается зигзагом, на средней — шустро кружит, в упор — отскакивает
+        let mvX = 0;
+        let mvY = 0;
+        if (dist > fCfg.bossPreferredDist + 55) {
+          mvX = nx * 0.85 + (-ny * this.strafeSign) * 0.52;
+          mvY = ny * 0.85 + (nx * this.strafeSign) * 0.52;
+        } else if (dist < 115) {
+          mvX = -nx * 0.55 + (-ny * this.strafeSign) * 0.84;
+          mvY = -ny * 0.55 + (nx * this.strafeSign) * 0.84;
+        } else {
+          mvX = (-ny * this.strafeSign) * 0.96 + nx * 0.18;
+          mvY = (nx * this.strafeSign) * 0.96 + ny * 0.18;
+        }
+        const mLen = Math.hypot(mvX, mvY) || 1;
+        this.x += ((mvX / mLen) * this.speed + this.knockVx) * dt;
+        this.y += ((mvY / mLen) * this.speed + this.knockVy) * dt;
+        this.walkTime += dt * 1.55;
+
+        if (dist <= fCfg.bossFireRange && this.fireCooldown <= 0) {
+          this.state = 'fire_windup';
+          this.stateTimer = 0.36;
+          game.spawnText(this.x, this.y - this.radius - 16, '🔥 ПОДЖОГ!', '#fde047', 18);
+        }
+      }
+
+      const damp = Math.exp(-9 * dt);
+      this.knockVx *= damp;
+      this.knockVy *= damp;
+      arena.resolveCircle(this);
+
+      // Обход укрытий
+      const moved = Math.hypot(this.x - prevX, this.y - prevY);
+      if (moved < this.speed * dt * 0.3) {
+        this.strafeSign = -this.strafeSign;
+        this.x += (-ny * this.strafeSign) * this.speed * dt * 0.9;
+        this.y += (nx * this.strafeSign) * this.speed * dt * 0.9;
+        arena.resolveCircle(this);
+      }
+
+      // Контактный урон + поджог в упор
+      const hitDist = Math.hypot(player.x - this.x, player.y - this.y);
+      if (hitDist <= this.radius + player.radius + 6 && this.attackCooldown <= 0) {
+        this.attackCooldown = 0.8;
+        if (player.takeDamage(this.damage, this.x, this.y, game, 'fireman')) {
+          player.ignite(fCfg.bossBurnTicks, fCfg.bossBurnDamage);
+          game.spawnText((this.x + player.x) / 2, (this.y + player.y) / 2 - 18, '🔥 ОЖОГ!', '#f97316', 20);
+        }
+      }
+    }
+
+    _fireFireballs(player, game) {
+      const fCfg = NB.CONFIG.FIREMAN;
+      const baseAngle = Math.atan2(player.y - this.y, player.x - this.x);
+      const startX = this.x + Math.cos(baseAngle) * (this.radius + 6);
+      const startY = this.y + Math.sin(baseAngle) * (this.radius + 6);
+
+      NB.sound.playFireBreath();
+      game.addShake(6.5);
+
+      const count = fCfg.bossFireballCount;
+      const spread = fCfg.bossFireballCone;
+      for (let i = 0; i < count; i++) {
+        const offset = count > 1 ? ((i / (count - 1)) - 0.5) * spread : 0;
+        const a = baseAngle + offset;
+        game.fireballs.push(new FireballProjectile(
+          startX,
+          startY,
+          a,
+          fCfg.bossFireballSpeed,
+          this.fireballDamage,
+          10
+        ));
+      }
+
+      for (let i = 0; i < 9; i++) {
+        const a = baseAngle + (Math.random() - 0.5) * 1.1;
+        const spd = 90 + Math.random() * 170;
+        game.spawnParticle(startX, startY, Math.cos(a) * spd, Math.sin(a) * spd, 4, i % 2 === 0 ? '#fde047' : '#ef4444', 0.24);
       }
     }
 
@@ -1603,6 +1780,151 @@
     }
   }
 
+  // ===== ОГНЕННЫЙ ШАР И ОЧАГ ПЛАМЕНИ БОССА-ПОЖАРНИКА =====
+  class FireballProjectile {
+    constructor(x, y, angle, speed, damage, radius) {
+      this.x = x;
+      this.y = y;
+      this.prevX = x;
+      this.prevY = y;
+      this.angle = angle;
+      this.vx = Math.cos(angle) * speed;
+      this.vy = Math.sin(angle) * speed;
+      this.damage = damage;
+      this.radius = radius || 10;
+      this.life = 0.92;
+      this.dead = false;
+    }
+
+    update(dt, player, arena, game) {
+      this.prevX = this.x;
+      this.prevY = this.y;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.life -= dt;
+
+      if (Math.random() < 0.72) {
+        game.spawnParticle(
+          this.x + (Math.random() - 0.5) * 8,
+          this.y + (Math.random() - 0.5) * 8,
+          -this.vx * 0.14 + (Math.random() - 0.5) * 45,
+          -this.vy * 0.14 + (Math.random() - 0.5) * 45,
+          4 + Math.random() * 2.5,
+          Math.random() < 0.45 ? '#fde047' : '#f97316',
+          0.22
+        );
+      }
+
+      // Столкновение с препятствием или стеной — поджигает место удара!
+      if (arena.hitTestPoint(this.x, this.y, this.radius * 0.65)) {
+        this.dead = true;
+        this._igniteImpact(this.prevX, this.prevY, game);
+        return;
+      }
+
+      // Попадание в лисицу корсака (-1 удар из 10) + поджог точки
+      if (game.foxes && game.foxes.length > 0) {
+        for (let i = 0; i < game.foxes.length; i++) {
+          const fox = game.foxes[i];
+          if (fox.dead) continue;
+          const fHitR = fox.radius + this.radius;
+          if (distToSegmentSq(fox.x, fox.y, this.prevX, this.prevY, this.x, this.y) <= fHitR * fHitR) {
+            this.dead = true;
+            fox.takeHit(this.prevX, this.prevY, game);
+            this._igniteImpact(this.x, this.y, game);
+            return;
+          }
+        }
+      }
+
+      // Попадание в игрока: прямой урон + горение + очаг огня под ногами
+      const hitR = player.radius + this.radius;
+      if (distToSegmentSq(player.x, player.y, this.prevX, this.prevY, this.x, this.y) <= hitR * hitR) {
+        this.dead = true;
+        const fCfg = NB.CONFIG.FIREMAN;
+        if (player.takeDamage(this.damage, this.prevX, this.prevY, game, 'fireman')) {
+          player.ignite(fCfg.bossBurnTicks, fCfg.bossBurnDamage);
+          game.spawnText(player.x, player.y - 34, '🔥 ПОДЖОГ!', '#f97316', 20);
+        }
+        this._igniteImpact(this.x, this.y, game);
+        return;
+      }
+
+      // На излёте шар также поджигает землю в точке приземления
+      if (this.life <= 0) {
+        this.dead = true;
+        this._igniteImpact(this.x, this.y, game);
+      }
+    }
+
+    _igniteImpact(x, y, game) {
+      for (let i = 0; i < 10; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 160;
+        game.spawnParticle(x, y, Math.cos(a) * spd, Math.sin(a) * spd, 4 + Math.random() * 3, i % 2 === 0 ? '#ef4444' : '#fde047', 0.3);
+      }
+      if (game.fireZones) {
+        // Не дублируем очаг слишком плотно в одной и той же точке
+        for (let i = 0; i < game.fireZones.length; i++) {
+          const fz = game.fireZones[i];
+          if (Math.hypot(fz.x - x, fz.y - y) < 34) {
+            fz.life = Math.max(fz.life, NB.CONFIG.FIREMAN.bossFireZoneDuration * 0.8);
+            return;
+          }
+        }
+        if (game.fireZones.length >= 18) {
+          game.fireZones.shift();
+        }
+        game.fireZones.push(new FireZone(x, y));
+      }
+    }
+  }
+
+  class FireZone {
+    constructor(x, y) {
+      const fCfg = NB.CONFIG.FIREMAN;
+      this.x = x;
+      this.y = y;
+      this.radius = fCfg.bossFireZoneRadius;
+      this.life = fCfg.bossFireZoneDuration;
+      this.maxLife = fCfg.bossFireZoneDuration;
+      this.rot = Math.random() * Math.PI;
+      this.seed = Math.random() * 10;
+      this.dead = false;
+    }
+
+    update(dt, player, game) {
+      this.life -= dt;
+      if (this.life <= 0) {
+        this.dead = true;
+        return;
+      }
+
+      if (Math.random() < 0.22) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * this.radius * 0.78;
+        game.spawnParticle(
+          this.x + Math.cos(a) * r,
+          this.y + Math.sin(a) * r,
+          (Math.random() - 0.5) * 28,
+          -45 - Math.random() * 45,
+          3.2 + Math.random() * 2,
+          Math.random() < 0.5 ? '#fde047' : '#f97316',
+          0.26
+        );
+      }
+
+      if (player.dashTimer > 0) return;
+      const dist = Math.hypot(player.x - this.x, player.y - this.y);
+      if (dist <= this.radius + player.radius * 0.42) {
+        const fCfg = NB.CONFIG.FIREMAN;
+        if (player.takeDamage(fCfg.bossFireZoneDamage, this.x, this.y, game, 'fireman')) {
+          player.ignite(2, fCfg.bossBurnDamage);
+        }
+      }
+    }
+  }
+
   // ===== СТЕПНАЯ ЛИСИЦА КОРСАК (СУПЕР-СИЛА ТЁМЫ: 3 ЛИСИЦЫ, КАЖДАЯ ДЕРЖИТ 10 УДАРОВ) =====
   class CorsacFox {
     constructor(x, y, index, ultCfg, dmgScale) {
@@ -1778,6 +2100,8 @@
     ScreamWave: ScreamWave,
     SpitProjectile: SpitProjectile,
     ToxicPuddle: ToxicPuddle,
+    FireballProjectile: FireballProjectile,
+    FireZone: FireZone,
     CorsacFox: CorsacFox,
     distToSegmentSq: distToSegmentSq
   };

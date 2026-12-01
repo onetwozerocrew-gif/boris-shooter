@@ -102,6 +102,12 @@
           const fd = Math.hypot(x - fx.x, y - fx.y);
           if (fd < 110) vis = Math.max(vis, 0.78);
         }
+        const fireZones = extras.fireZones || [];
+        for (let i = 0; i < fireZones.length; i++) {
+          const fz = fireZones[i];
+          const fzd = Math.hypot(x - fz.x, y - fz.y);
+          if (fzd < fz.radius + 75) vis = Math.max(vis, 0.85);
+        }
       }
 
       return Math.min(1, Math.max(0, vis));
@@ -118,6 +124,8 @@
       const screamWaves = (extras && extras.screamWaves) || [];
       const spits = (extras && extras.spits) || [];
       const puddles = (extras && extras.puddles) || [];
+      const fireballs = (extras && extras.fireballs) || [];
+      const fireZones = (extras && extras.fireZones) || [];
       const foxes = (extras && extras.foxes) || [];
 
       const px = (player.x - camera.x) * z;
@@ -298,6 +306,36 @@
         ctx.fill();
       }
 
+      // Огненные шары и горящие очаги пламени ярко освещают темноту!
+      for (let i = 0; i < fireballs.length; i++) {
+        const fb = fireballs[i];
+        const fxB = (fb.x - camera.x) * z;
+        const fyB = (fb.y - camera.y) * z;
+        const frB = 78 * z;
+        const fbGrad = ctx.createRadialGradient(fxB, fyB, 4 * z, fxB, fyB, frB);
+        fbGrad.addColorStop(0, 'rgba(0,0,0,0.92)');
+        fbGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fbGrad;
+        ctx.beginPath();
+        ctx.arc(fxB, fyB, frB, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < fireZones.length; i++) {
+        const fz = fireZones[i];
+        const fxZ = (fz.x - camera.x) * z;
+        const fyZ = (fz.y - camera.y) * z;
+        const flick = 0.88 + Math.sin(time * 11 + fz.seed) * 0.1;
+        const frZ = (fz.radius + 62) * flick * z;
+        const fzGrad = ctx.createRadialGradient(fxZ, fyZ, 8 * z, fxZ, fyZ, frZ);
+        fzGrad.addColorStop(0, 'rgba(0,0,0,0.9)');
+        fzGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fzGrad;
+        ctx.beginPath();
+        ctx.arc(fxZ, fyZ, frZ, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       for (let i = 0; i < foxes.length; i++) {
         const fx = foxes[i];
         const fxX = (fx.x - camera.x) * z;
@@ -371,7 +409,11 @@
         const by = (e.y - camera.y) * z;
         const pulse = 0.28 + Math.sin(time * 7) * 0.1;
         const rGrad = mainCtx.createRadialGradient(bx, by, 8 * z, bx, by, bossGlowR);
-        if (e.kind === 'machinist') {
+        if (e.kind === 'fireman') {
+          rGrad.addColorStop(0, 'rgba(239, 68, 68, ' + (pulse * 1.25) + ')');
+          rGrad.addColorStop(0.5, 'rgba(249, 115, 22, ' + (pulse * 0.7) + ')');
+          rGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        } else if (e.kind === 'machinist') {
           rGrad.addColorStop(0, 'rgba(249, 115, 22, ' + (pulse * 1.15) + ')');
           rGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
         } else if (e.kind === 'zombotkin') {
@@ -404,7 +446,7 @@
         }
       }
 
-      // Светящиеся жёлтые плевки Зомботькина поверх темноты
+      // Светящиеся жёлтые плевки Желчеплюя и пламя Пожарника поверх темноты
       for (let i = 0; i < spits.length; i++) {
         const sp = spits[i];
         const sx = (sp.x - camera.x) * z;
@@ -415,6 +457,35 @@
         mainCtx.fillStyle = gGrad;
         mainCtx.beginPath();
         mainCtx.arc(sx, sy, 42 * z, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      for (let i = 0; i < fireballs.length; i++) {
+        const fb = fireballs[i];
+        const fx = (fb.x - camera.x) * z;
+        const fy = (fb.y - camera.y) * z;
+        const fGrad = mainCtx.createRadialGradient(fx, fy, 3 * z, fx, fy, 64 * z);
+        fGrad.addColorStop(0, 'rgba(254, 240, 138, 0.5)');
+        fGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.25)');
+        fGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        mainCtx.fillStyle = fGrad;
+        mainCtx.beginPath();
+        mainCtx.arc(fx, fy, 64 * z, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      for (let i = 0; i < fireZones.length; i++) {
+        const fz = fireZones[i];
+        const fx = (fz.x - camera.x) * z;
+        const fy = (fz.y - camera.y) * z;
+        const rad = (fz.radius + 54) * z;
+        const zGrad = mainCtx.createRadialGradient(fx, fy, 6 * z, fx, fy, rad);
+        zGrad.addColorStop(0, 'rgba(249, 115, 22, 0.36)');
+        zGrad.addColorStop(0.6, 'rgba(239, 68, 68, 0.14)');
+        zGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        mainCtx.fillStyle = zGrad;
+        mainCtx.beginPath();
+        mainCtx.arc(fx, fy, rad, 0, Math.PI * 2);
         mainCtx.fill();
       }
 

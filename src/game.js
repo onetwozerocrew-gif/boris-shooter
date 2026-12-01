@@ -26,6 +26,8 @@
       this.screamWaves = [];
       this.spits = [];
       this.puddles = [];
+      this.fireballs = [];
+      this.fireZones = [];
       this.foxes = [];
       this.lastKillerKind = 'boris';
 
@@ -764,6 +766,8 @@
       this.screamWaves = [];
       this.spits = [];
       this.puddles = [];
+      this.fireballs = [];
+      this.fireZones = [];
       this.foxes = [];
       this.lastKillerKind = 'boris';
 
@@ -774,7 +778,8 @@
         this.bossEncounter = Math.max(0, savedRun.bossEncounter || 0);
         this.runBrokeRecord = Boolean(savedRun.brokeRecord);
         // Если восстанавливаем боссовую волну, счётчик встреч с боссом уменьшим на 1 перед _startNextWave
-        const isSavedBossWave = savedRun.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0 ||
+        const isSavedBossWave = savedRun.wave % NB.CONFIG.FIREMAN.bossWaveInterval === 0 ||
+          savedRun.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0 ||
           savedRun.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
         if (isSavedBossWave && this.bossEncounter > 0) {
           this.bossEncounter -= 1;
@@ -853,7 +858,8 @@
       if (this.player) {
         const gainedHp = this.player.applyWaveScaling(this.wave, this.wave > 1);
         if (gainedHp > 0 && this.wave > 1) {
-          this.spawnText(this.player.x, this.player.y - 36, '+' + gainedHp + ' HP · +11% УРОН', '#4ade80', 17);
+          const dmgPct = Math.round((NB.CONFIG.PLAYER_SCALING.damagePerWave || 0.05) * 100);
+          this.spawnText(this.player.x, this.player.y - 36, '+' + gainedHp + ' HP · +' + dmgPct + '% УРОН', '#4ade80', 17);
         }
       }
 
@@ -868,8 +874,9 @@
         this._saveUnlocks();
       }
 
-      const isMachinistWave = this.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0;
-      const isBossWave = isMachinistWave || (this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0);
+      const isFiremanWave = this.wave % NB.CONFIG.FIREMAN.bossWaveInterval === 0;
+      const isMachinistWave = !isFiremanWave && (this.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0);
+      const isBossWave = isFiremanWave || isMachinistWave || (this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0);
       this.enemiesToSpawn = this._getWaveEnemyCount(this.wave);
       this.spawnTimer = isMachinistWave ? 1.8 : 0.45;
 
@@ -878,10 +885,13 @@
 
       if (isBossWave) {
         this.bossEncounter += 1;
-        // 8, 16, 24 — Босс-Машинист; 6, 12, 18 — Босс-Желчеплюй; 3, 9, 15 — Босс-Борис
+        // 12, 24, 36 — Босс-Пожарник; 8, 16, 32 — Босс-Машинист; 6, 18 — Босс-Желчеплюй; 3, 9, 15 — Босс-Борис
         let bossKind = 'boris';
         let bannerText = '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!';
-        if (isMachinistWave) {
+        if (isFiremanWave) {
+          bossKind = 'fireman';
+          bannerText = '🔥 ВОЛНА ' + this.wave + ' — БОСС-ПОЖАРНИК!';
+        } else if (isMachinistWave) {
           bossKind = 'machinist';
           bannerText = '🚂 ВОЛНА ' + this.wave + ' — БОСС-МАШИНИСТ!';
         } else if (this.wave % 6 === 0) {
@@ -889,7 +899,10 @@
           bannerText = '☣ ВОЛНА ' + this.wave + ' — БОСС-ЖЕЛЧЕПЛЮЙ!';
         }
         this._spawnEnemy(true, bossKind);
-        if (isMachinistWave) {
+        if (isFiremanWave) {
+          NB.sound.playFireBreath();
+          NB.sound.playBossWarning();
+        } else if (isMachinistWave) {
           NB.sound.playTrainHorn();
         } else {
           NB.sound.playBossWarning();
@@ -1367,6 +1380,17 @@
         if (this.puddles[i].dead) this.puddles.splice(i, 1);
       }
 
+      // Огненные шары и горящие очаги Босса-Пожарника
+      for (let i = this.fireballs.length - 1; i >= 0; i--) {
+        this.fireballs[i].update(dt, this.player, this.arena, this);
+        if (this.fireballs[i].dead) this.fireballs.splice(i, 1);
+      }
+
+      for (let i = this.fireZones.length - 1; i >= 0; i--) {
+        this.fireZones[i].update(dt, this.player, this);
+        if (this.fireZones[i].dead) this.fireZones.splice(i, 1);
+      }
+
       // Степные лисицы корсаки (союзники Тёмы)
       for (let i = this.foxes.length - 1; i >= 0; i--) {
         this.foxes[i].update(dt, this.player, this.arena, this);
@@ -1425,12 +1449,17 @@
         screamWaves: this.screamWaves,
         spits: this.spits,
         puddles: this.puddles,
+        fireballs: this.fireballs,
+        fireZones: this.fireZones,
         foxes: this.foxes
       };
 
-      // 2.2. Токсичные жёлтые лужи Босса-Зомботькина
+      // 2.2. Токсичные жёлтые лужи Босса-Желчеплюя и горящие очаги Босса-Пожарника
       for (let i = 0; i < this.puddles.length; i++) {
         NB.Sprites.drawToxicPuddle(ctx, this.puddles[i], this.time);
+      }
+      for (let i = 0; i < this.fireZones.length; i++) {
+        NB.Sprites.drawFireZone(ctx, this.fireZones[i], this.time);
       }
 
       // 2.5. Звуковые волны крика Паши
@@ -1451,7 +1480,9 @@
           ctx.save();
           ctx.translate(e.x, e.y);
           ctx.rotate(e.angle);
-          if (e.kind === 'machinist') {
+          if (e.kind === 'fireman') {
+            NB.Sprites.drawFireman(ctx, e, vis, this.time);
+          } else if (e.kind === 'machinist') {
             NB.Sprites.drawMachinist(ctx, e, vis, this.time);
           } else if (e.kind === 'zombotkin') {
             NB.Sprites.drawZombotkin(ctx, e, vis);
@@ -1493,6 +1524,9 @@
       }
       for (let i = 0; i < this.spits.length; i++) {
         NB.Sprites.drawSpitProjectile(ctx, this.spits[i]);
+      }
+      for (let i = 0; i < this.fireballs.length; i++) {
+        NB.Sprites.drawFireball(ctx, this.fireballs[i], this.time);
       }
       for (let i = 0; i < this.bmwCars.length; i++) {
         if (this.bmwCars[i].delay <= 0) {
