@@ -239,34 +239,48 @@
     ctx.fill();
     ctx.stroke();
 
-    // Пистолет-пулемёт (компактный, яркий, с боковым магазином)
+    // Автомат АК-47 (деревянный приклад и цевьё, изогнутый рожок, длинный ствол с мушкой)
     ctx.save();
-    ctx.translate(14 - recoil, 2);
-    // Магазин
+    ctx.translate(11 - recoil, 3);
+    // Деревянный приклад
+    ctx.fillStyle = '#92400e';
+    drawRoundedRect(ctx, -10, -3, 12, 6, 2);
+    ctx.fill();
+    ctx.stroke();
+    // Изогнутый чёрный магазин (рожок) чуть сбоку
     ctx.fillStyle = '#1e293b';
-    drawRoundedRect(ctx, 6, 2, 5, 10, 1.5);
+    ctx.beginPath();
+    ctx.moveTo(9, 2);
+    ctx.quadraticCurveTo(13, 10, 18, 12);
+    ctx.lineTo(14, 14);
+    ctx.quadraticCurveTo(8, 11, 5, 3);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Корпус ПП
+    // Стальная ствольная коробка
     ctx.fillStyle = '#334155';
-    drawRoundedRect(ctx, -4, -4, 23, 7.5, 2.5);
+    drawRoundedRect(ctx, 1, -3.8, 15, 7, 2);
     ctx.fill();
     ctx.stroke();
-    // Жёлто-оранжевый акцент корпуса
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(1, -2.5, 10, 3);
-    // Ствол
-    ctx.fillStyle = '#94a3b8';
-    drawRoundedRect(ctx, 18, -2.5, 8, 4.5, 1.5);
+    // Деревянное цевьё
+    ctx.fillStyle = '#b45309';
+    drawRoundedRect(ctx, 15, -3.5, 10, 6.5, 1.8);
     ctx.fill();
     ctx.stroke();
+    // Длинный ствол и газовая трубка с мушкой
+    ctx.fillStyle = '#64748b';
+    drawRoundedRect(ctx, 24, -2.2, 11, 4, 1.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(3, -2, 11, 1.5);
     ctx.restore();
 
     // Кисти рук
     ctx.fillStyle = '#f4c5a5';
     ctx.beginPath();
-    ctx.arc(19 - recoil, -3, 4, 0, Math.PI * 2);
-    ctx.arc(16 - recoil, 7, 4, 0, Math.PI * 2);
+    ctx.arc(24 - recoil, 1, 4, 0, Math.PI * 2);
+    ctx.arc(15 - recoil * 0.6, 8, 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 

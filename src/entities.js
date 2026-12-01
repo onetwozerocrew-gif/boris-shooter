@@ -34,8 +34,10 @@
       this.angle = 0;
       this.lightAngle = 0;
 
+      this.baseMaxHp = cfg.maxHp;
       this.maxHp = cfg.maxHp;
       this.hp = cfg.maxHp;
+      this.damageScale = 1;
 
       this.ammo = cfg.weapon.magSize;
       this.reloading = false;
@@ -79,6 +81,21 @@
       this.ultPhase = 0;
     }
 
+    applyWaveScaling(wave, healGain) {
+      const sc = NB.CONFIG.PLAYER_SCALING || { hpPerWave: 0.08, damagePerWave: 0.11 };
+      const w = Math.max(1, wave || 1);
+      const newMaxHp = Math.round(this.baseMaxHp * (1 + (w - 1) * sc.hpPerWave));
+      const hpDelta = Math.max(0, newMaxHp - this.maxHp);
+      this.maxHp = newMaxHp;
+      if (healGain && hpDelta > 0) {
+        this.hp = Math.min(this.maxHp, this.hp + hpDelta);
+      } else {
+        this.hp = Math.min(this.maxHp, this.hp);
+      }
+      this.damageScale = 1 + (w - 1) * sc.damagePerWave;
+      return hpDelta;
+    }
+
     addUltCharge(amount, game) {
       if (this.ultActiveTimer > 0 || amount <= 0) return;
       this.ultCharge = Math.min(this.ultMax, this.ultCharge + amount);
@@ -86,7 +103,7 @@
         this.ultReadyNotified = true;
         NB.sound.playUltimateReady();
         if (game) {
-          game.spawnText(this.x, this.y - 42, this.cfg.ultimate.icon + ' СУПЕР ГОТОВ!', '#fde047', 20);
+          game.spawnText(this.x, this.y - 42, this.cfg.ultimate.icon + ' СИЛА ГОТОВА!', '#fde047', 20);
         }
       }
     }
@@ -296,8 +313,8 @@
         sideOffset = 4;
         forwardOffset = 39;
       } else if (w.type === 'smg') {
-        sideOffset = 2;
-        forwardOffset = 35;
+        sideOffset = 3;
+        forwardOffset = 43;
       } else if (w.type === 'dual') {
         this.dualSide = this.dualSide === 0 ? 1 : 0;
         sideOffset = this.dualSide === 0 ? -15.5 : 15.5;
@@ -320,7 +337,7 @@
         const spreadOffset = (Math.random() - 0.5) * w.spread;
         const shotAngle = this.angle + spreadOffset;
         const isCrit = Math.random() < w.critChance;
-        const dmg = Math.round(w.damage * (isCrit ? w.critMult : 1));
+        const dmg = Math.round(w.damage * (this.damageScale || 1) * (isCrit ? w.critMult : 1));
         const speedJitter = w.pellets > 1 ? 0.9 + Math.random() * 0.2 : 1;
         const dirX = Math.cos(shotAngle);
         const dirY = Math.sin(shotAngle);
@@ -1132,7 +1149,7 @@
 
   // ===== СНАРЯДЫ И ОБЪЕКТЫ СУПЕР-СПОСОБНОСТЕЙ =====
   class PieProjectile {
-    constructor(x, y, angle) {
+    constructor(x, y, angle, dmgScale) {
       this.x = x;
       this.y = y;
       const spd = 560;
@@ -1140,7 +1157,7 @@
       this.vy = Math.sin(angle) * spd;
       this.spin = angle;
       this.radius = 16;
-      this.damage = 125;
+      this.damage = Math.round(125 * (dmgScale || 1));
       this.life = 1.25;
       this.hitSet = new Set();
       this.dead = false;
@@ -1188,13 +1205,14 @@
   }
 
   class BmwCar {
-    constructor(startX, laneY, delay, colorIndex) {
+    constructor(startX, laneY, delay, colorIndex, dmgScale) {
       this.x = startX;
       this.y = laneY;
       this.delay = delay;
       this.speed = 1120;
       this.length = 200;
       this.width = 88;
+      this.bossDamage = Math.round(240 * (dmgScale || 1));
       const palettes = [
         { body: '#12161f', roof: '#1d2433' },
         { body: '#1c2433', roof: '#273247' },
@@ -1241,7 +1259,7 @@
           this.hitSet.add(e);
           NB.sound.playCarHit();
           game.addShake(9);
-          const dmg = e.isBoss ? 240 : 999;
+          const dmg = e.isBoss ? this.bossDamage : 9999;
           const upOrDown = e.y < this.y ? -0.55 : 0.55;
           e.takeDamage(dmg, 680, -0.85, upOrDown, true, game, true);
           game.spawnText(e.x, e.y - 26, e.isBoss ? 'ТАРАН E60!' : 'БРАТВА!', '#c084fc', 21);
@@ -1255,13 +1273,14 @@
   }
 
   class ScreamWave {
-    constructor(x, y) {
+    constructor(x, y, dmgScale) {
       this.x = x;
       this.y = y;
       this.radius = 28;
       this.maxRadius = 430;
       this.maxLife = 0.52;
       this.life = 0.52;
+      this.dmgScale = dmgScale || 1;
       this.hitSet = new Set();
       this.dead = false;
     }
@@ -1285,13 +1304,15 @@
           this.hitSet.add(e);
           const nx = dist > 0.1 ? dx / dist : 1;
           const ny = dist > 0.1 ? dy / dist : 0;
+          const popThreshold = Math.round(60 * this.dmgScale);
 
-          if (!e.isBoss && (dist < 225 || e.hp <= 60)) {
-            // Близкие или ослабленные Борисы лопаются от истошного крика!
+          if (!e.isBoss && (dist < 225 || e.hp <= popThreshold)) {
+            // Близкие или ослабленные враги лопаются от истошного крика!
             e.popFromScream(game);
           } else {
             // Остальные получают урон и в панике разбегаются прочь
-            e.takeDamage(e.isBoss ? 48 : 42, 280, nx, ny, false, game, true);
+            const dmg = Math.round((e.isBoss ? 48 : 42) * this.dmgScale);
+            e.takeDamage(dmg, 280, nx, ny, false, game, true);
             if (!e.dead && !e.isBoss) {
               e.applyFear(2.6, game);
             }
@@ -1410,7 +1431,7 @@
 
   // ===== СТЕПНАЯ ЛИСИЦА КОРСАК (СУПЕР-СИЛА ТЁМЫ: 3 ЛИСИЦЫ, КАЖДАЯ ДЕРЖИТ 10 УДАРОВ) =====
   class CorsacFox {
-    constructor(x, y, index, ultCfg) {
+    constructor(x, y, index, ultCfg, dmgScale) {
       this.x = x;
       this.y = y;
       this.radius = 15;
@@ -1419,7 +1440,7 @@
       this.maxHits = (ultCfg && ultCfg.foxHits) || 10;
       this.hitsLeft = this.maxHits;
       this.speed = (ultCfg && ultCfg.foxSpeed) || 340;
-      this.damage = (ultCfg && ultCfg.foxDamage) || 38;
+      this.damage = Math.round(((ultCfg && ultCfg.foxDamage) || 38) * (dmgScale || 1));
       this.attackDelay = (ultCfg && ultCfg.foxAttackCooldown) || 0.55;
       this.invulnTimer = 0.25;
       this.hitFlash = 0;

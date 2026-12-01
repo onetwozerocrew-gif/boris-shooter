@@ -777,6 +777,7 @@
         if (savedRun.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0 && this.bossEncounter > 0) {
           this.bossEncounter -= 1;
         }
+        this.player.applyWaveScaling(savedRun.wave, false);
         this.player.hp = Math.max(1, Math.min(this.player.maxHp, savedRun.hp || this.player.maxHp));
         this.player.ultCharge = Math.max(0, Math.min(this.player.ultMax, savedRun.ultCharge || 0));
         this.player.ultReadyNotified = this.player.ultCharge >= this.player.ultMax;
@@ -841,6 +842,14 @@
       const completedWave = this.wave;
       this.wave += 1;
 
+      // Пропорциональное усиление HP и урона игрока с каждой новой волной
+      if (this.player) {
+        const gainedHp = this.player.applyWaveScaling(this.wave, this.wave > 1);
+        if (gainedHp > 0 && this.wave > 1) {
+          this.spawnText(this.player.x, this.player.y - 36, '+' + gainedHp + ' HP · +11% УРОН', '#4ade80', 17);
+        }
+      }
+
       // Проверяем прохождение 10-й волны для постоянной разблокировки Тёмы
       if (completedWave > (this.unlocks.maxWaveCompleted || 0)) {
         this.unlocks.maxWaveCompleted = completedWave;
@@ -861,21 +870,21 @@
 
       if (isBossWave) {
         this.bossEncounter += 1;
-        // 3-я, 9-я, 15-я — Босс-Борис; 6-я, 12-я, 18-я — Босс-Зомботькин!
+        // 3-я, 9-я, 15-я — Босс-Борис; 6-я, 12-я, 18-я — Босс-Желчеплюй!
         const isZombotkinBoss = this.wave % 6 === 0;
         const bossKind = isZombotkinBoss ? 'zombotkin' : 'boris';
         this._spawnEnemy(true, bossKind);
         NB.sound.playBossWarning();
         this.ui.showBanner(
           isZombotkinBoss
-            ? '☣ ВОЛНА ' + this.wave + ' — БОСС-ЗОМБОТЬКИН!'
+            ? '☣ ВОЛНА ' + this.wave + ' — БОСС-ЖЕЛЧЕПЛЮЙ!'
             : '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!',
           true
         );
       } else if (completedWave !== NB.CONFIG.CHARACTERS.tema.unlockWave) {
         NB.sound.playWaveStart();
         this.ui.showBanner(
-          this.wave === 4 ? 'ВОЛНА 4 — ПОЯВИЛИСЬ ЗОМБОТЬКИНЫ!' : 'ВОЛНА ' + this.wave,
+          this.wave === 4 ? 'ВОЛНА 4 — ПОЯВИЛИСЬ ЖЕЛЧЕПЛЮИ!' : 'ВОЛНА ' + this.wave,
           this.wave === 4
         );
       }
@@ -968,6 +977,7 @@
     // ===== АКТИВАЦИЯ И ОБНОВЛЕНИЕ СУПЕР-СПОСОБНОСТЕЙ =====
     activateUltimate(player) {
       const ult = player.cfg.ultimate;
+      const dmgScale = player.damageScale || 1;
 
       if (ult.id === 'pies') {
         NB.sound.playUltimatePies();
@@ -976,7 +986,7 @@
         // Стартовый залп пирожков по кругу
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2;
-          this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, a));
+          this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, a, dmgScale));
         }
         player.ultTickTimer = 0.14;
       } else if (ult.id === 'bmw') {
@@ -993,7 +1003,8 @@
             this.arena.width + 180,
             lanes[i],
             i * 0.28,
-            i
+            i,
+            dmgScale
           ));
         }
       } else if (ult.id === 'scream') {
@@ -1011,7 +1022,7 @@
           const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
           const fx = player.x + Math.cos(a) * 52;
           const fy = player.y + Math.sin(a) * 52;
-          const fox = new NB.Entities.CorsacFox(fx, fy, i, ult);
+          const fox = new NB.Entities.CorsacFox(fx, fy, i, ult, dmgScale);
           this.arena.resolveCircle(fox);
           this.foxes.push(fox);
           for (let p = 0; p < 8; p++) {
@@ -1029,8 +1040,8 @@
       if (ultId === 'pies' && player.ultTickTimer <= 0) {
         player.ultTickTimer = 0.14;
         player.ultPhase += 0.55;
-        this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, player.ultPhase));
-        this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, player.ultPhase + Math.PI));
+        this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, player.ultPhase, player.damageScale));
+        this.pies.push(new NB.Entities.PieProjectile(player.x, player.y, player.ultPhase + Math.PI, player.damageScale));
       } else if (ultId === 'scream' && player.ultTickTimer <= 0) {
         player.ultTickTimer = 0.54;
         this._emitScreamPulse(player);
@@ -1040,7 +1051,7 @@
     _emitScreamPulse(player) {
       NB.sound.playUltimateScream();
       this.addShake(8.5);
-      this.screamWaves.push(new NB.Entities.ScreamWave(player.x, player.y));
+      this.screamWaves.push(new NB.Entities.ScreamWave(player.x, player.y, player.damageScale));
 
       // Комиксная нецензурная брань во все стороны
       const swears = ['$#@%!', 'БЛ#@!!', 'ЁПТ#!', 'Х#$%!!', 'С@#А!!', 'П#@$Ц!', 'ТВОЮ %#$!', 'НАХ#$!!'];

@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Ночной замес — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -47,6 +47,9 @@
 
       <div id="character-cards" class="character-cards"></div>
 
+      <!-- Всплывающее описание персонажа на компактных мобильных экранах -->
+      <div id="hero-desc-toast" class="hero-desc-toast hidden" role="status" aria-live="polite"></div>
+
       <div class="menu-actions">
         <button id="btn-continue" type="button" class="comic-btn success continue-btn hidden">▶ ПРОДОЛЖИТЬ</button>
         <button id="btn-play" type="button" class="comic-btn primary play-btn">В БОЙ!</button>
@@ -56,7 +59,7 @@
         <span><b>WASD / Стрелки</b> — шаг</span>
         <span><b>Мышь</b> — фонарик и прицел</span>
         <span><b>ЛКМ</b> — стрельба</span>
-        <span><b>ПКМ</b> — супер-сила</span>
+        <span><b>ПКМ</b> — сила</span>
         <span><b>R</b> — перезарядка</span>
         <span><b>Пробел</b> — рывок</span>
         <span><b>Esc / P</b> — пауза</span>
@@ -65,7 +68,7 @@
       <div class="controls-strip mobile-controls-hint">
         <span><b>Левая часть</b> — бег</span>
         <span><b>Огонь (тяни)</b> — стрельба и прицел 360°</span>
-        <span><b>Супер / ⚡ / R</b> — ульта, рывок, перезарядка</span>
+        <span><b>Сила / ⚡ / R</b> — сила, рывок, перезарядка</span>
       </div>
     </div>
   </section>
@@ -129,7 +132,7 @@
           </div>
           <div class="bar-track ult-track">
             <div id="ult-fill" class="bar-fill ult-fill" style="width:0%"></div>
-            <span id="ult-text" class="bar-text small">СУПЕР [ПКМ]: 0%</span>
+            <span id="ult-text" class="bar-text small">СИЛА [ПКМ]: 0%</span>
           </div>
         </div>
       </div>
@@ -152,7 +155,7 @@
       </div>
 
       <div class="mobile-right-cluster">
-        <button id="btn-mobile-ult" type="button" class="touch-action-btn ult-btn" aria-label="Супер-сила">
+        <button id="btn-mobile-ult" type="button" class="touch-action-btn ult-btn" aria-label="Сила">
           <span id="mobile-ult-icon" class="touch-btn-icon">🥟</span>
           <span id="mobile-ult-label" class="touch-btn-label">0%</span>
         </button>
@@ -218,7 +221,7 @@
         <img id="go-boris-avatar" class="go-boris-avatar" alt="Боксёр Борис" />
         <div>
           <h2 class="gameover-title">НОКАУТ!</h2>
-          <p id="go-sub" class="gameover-sub">Боксёр Борис отправил тебя в темноту.</p>
+          <p id="go-sub" class="gameover-sub">Боксёр Борис отправил тебя в нокаут</p>
         </div>
       </div>
 
@@ -265,14 +268,14 @@
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js?v=8"></script>
-  <script src="src/audio.js?v=8"></script>
-  <script src="src/sprites.js?v=8"></script>
-  <script src="src/arena.js?v=8"></script>
-  <script src="src/lighting.js?v=8"></script>
-  <script src="src/entities.js?v=8"></script>
-  <script src="src/game.js?v=8"></script>
-  <script src="src/ui.js?v=8"></script>
-  <script src="src/main.js?v=8"></script>
+  <script src="src/config.js?v=9"></script>
+  <script src="src/audio.js?v=9"></script>
+  <script src="src/sprites.js?v=9"></script>
+  <script src="src/arena.js?v=9"></script>
+  <script src="src/lighting.js?v=9"></script>
+  <script src="src/entities.js?v=9"></script>
+  <script src="src/game.js?v=9"></script>
+  <script src="src/ui.js?v=9"></script>
+  <script src="src/main.js?v=9"></script>
 </body>
 </html>

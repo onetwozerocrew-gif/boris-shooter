@@ -391,6 +391,36 @@ body.paused .mobile-controls {
   gap: 12px;
 }
 
+/* Всплывающее описание персонажа при нажатии на мобильных */
+.hero-desc-toast {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: min(560px, calc(100vw - 32px));
+  background: rgba(18, 23, 40, 0.96);
+  border: 3px solid var(--accent, var(--gold));
+  border-radius: 14px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text);
+  text-align: center;
+  box-shadow: 0 5px 0 var(--ink), 0 0 20px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  animation: toastPop 0.16s ease-out;
+}
+
+.toast-hero-name {
+  color: var(--accent, var(--gold));
+}
+
+@keyframes toastPop {
+  0% { transform: translateX(-50%) translateY(-8px) scale(0.95); opacity: 0; }
+  100% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+}
+
 .continue-btn {
   padding: 15px 28px;
   font-size: 18px;

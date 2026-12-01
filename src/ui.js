@@ -21,6 +21,7 @@
         pauseScreen: document.getElementById('pause-screen'),
         gameOverScreen: document.getElementById('gameover-screen'),
         charCards: document.getElementById('character-cards'),
+        heroDescToast: document.getElementById('hero-desc-toast'),
         btnPlay: document.getElementById('btn-play'),
         btnContinue: document.getElementById('btn-continue'),
         menuHighScore: document.getElementById('menu-highscore'),
@@ -126,6 +127,10 @@
           ? '<div class="card-lock-msg">🔒 Пройди ' + cfg.unlockWave + '-ю волну (' + Math.min(cfg.unlockWave, this._unlocks.maxWaveCompleted || 0) + '/' + cfg.unlockWave + ')</div>'
           : '';
 
+        const ultLabel = cfg.ultimate.name.toLowerCase().indexOf('сила') === 0
+          ? cfg.ultimate.icon + ' ' + cfg.ultimate.name
+          : cfg.ultimate.icon + ' Сила: ' + cfg.ultimate.name;
+
         card.innerHTML =
           '<div class="card-role">' + (unlocked ? cfg.role : '🔒 ЗАКРЫТ') + '</div>' +
           '<div class="card-portrait-wrap">' +
@@ -133,7 +138,7 @@
           '</div>' +
           '<h2 class="card-name">' + cfg.name + '</h2>' +
           '<div class="card-weapon">' + cfg.weaponName + '</div>' +
-          '<div class="card-ult">' + cfg.ultimate.icon + ' Супер: ' + cfg.ultimate.name + '</div>' +
+          '<div class="card-ult">' + ultLabel + '</div>' +
           lockBanner +
           bestHtml +
           '<p class="card-tagline">' + cfg.tagline + '</p>' +
@@ -152,10 +157,12 @@
             card.classList.remove('shake-lock');
             void card.offsetWidth;
             card.classList.add('shake-lock');
+            self.showHeroDescToast(cfg, false);
             return;
           }
           self.selectCharacter(cfg.id);
           NB.sound.playClick();
+          self.showHeroDescToast(cfg, true);
         });
 
         container.appendChild(card);
@@ -187,8 +194,15 @@
       this.el.btnPlay.addEventListener('click', function () {
         NB.sound.init();
         NB.sound.playClick();
+        self.hideHeroDescToast();
         if (self.onStart) self.onStart(self.selectedCharId);
       });
+
+      if (this.el.heroDescToast) {
+        this.el.heroDescToast.addEventListener('click', function () {
+          self.hideHeroDescToast();
+        });
+      }
 
       if (this.el.btnContinue) {
         this.el.btnContinue.addEventListener('click', function () {
@@ -390,7 +404,34 @@
       this.el.bossBar.classList.add('hidden');
     }
 
+    showHeroDescToast(cfg, unlocked) {
+      const toast = this.el.heroDescToast;
+      if (!toast) return;
+      // Показываем всплывающую плашку описания на компактных/мобильных экранах, где текст в карточке скрыт
+      if (window.innerHeight > 540 && !document.body.classList.contains('touch-mode')) return;
+
+      toast.style.setProperty('--accent', cfg.accent);
+      const lockNote = !unlocked
+        ? ' · 🔒 Откроется после ' + cfg.unlockWave + '-й волны'
+        : '';
+      toast.innerHTML =
+        '<strong class="toast-hero-name">' + cfg.name + ' (' + cfg.weaponName + '):</strong> ' +
+        '<span>' + cfg.tagline + lockNote + '</span>';
+      toast.classList.remove('hidden');
+
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(function () {
+        toast.classList.add('hidden');
+      }, 3800);
+    }
+
+    hideHeroDescToast() {
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+      if (this.el.heroDescToast) this.el.heroDescToast.classList.add('hidden');
+    }
+
     showGame(charCfg) {
+      this.hideHeroDescToast();
       document.body.classList.add('in-game');
       document.body.classList.remove('paused');
       this.el.menuScreen.classList.add('hidden');
@@ -425,8 +466,8 @@
       }
       if (this.el.goSub) {
         this.el.goSub.textContent = isZombotkin
-          ? 'Зомботькин заплевал тебя в темноте.'
-          : 'Боксёр Борис отправил тебя в темноту.';
+          ? 'Желчеплюй растворил тебя в кислоте'
+          : 'Боксёр Борис отправил тебя в нокаут';
       }
       this.updateHighScore(summary.highScore);
     }
@@ -502,9 +543,9 @@
         if (ultActive) {
           this.el.ultText.textContent = ultCfg.icon + ' ' + ultCfg.shortName + ' ' + player.ultActiveTimer.toFixed(1) + 'с';
         } else if (ultReady) {
-          this.el.ultText.textContent = ultCfg.icon + ' ' + ultCfg.shortName + ' ГОТОВ [ПКМ]!';
+          this.el.ultText.textContent = ultCfg.icon + ' ' + ultCfg.shortName + ' ГОТОВА [ПКМ]!';
         } else {
-          this.el.ultText.textContent = ultCfg.icon + ' СУПЕР [ПКМ]: ' + ultPct + '%';
+          this.el.ultText.textContent = ultCfg.icon + ' СИЛА [ПКМ]: ' + ultPct + '%';
         }
       }
 
@@ -514,7 +555,7 @@
         if (ultActive) {
           this.el.mobileUltLabel.textContent = player.ultActiveTimer.toFixed(1) + 'с';
         } else if (ultReady) {
-          this.el.mobileUltLabel.textContent = 'СУПЕР!';
+          this.el.mobileUltLabel.textContent = 'СИЛА!';
         } else {
           this.el.mobileUltLabel.textContent = ultPct + '%';
         }
@@ -547,7 +588,7 @@
         this.el.bossBar.classList.remove('hidden');
         this.el.bossBar.classList.toggle('zombotkin', isZBoss);
         if (this.el.bossTitle) {
-          this.el.bossTitle.textContent = isZBoss ? '☣ БОСС-ЗОМБОТЬКИН' : '🥊 БОСС-БОРИС';
+          this.el.bossTitle.textContent = isZBoss ? '☣ БОСС-ЖЕЛЧЕПЛЮЙ' : '🥊 БОСС-БОРИС';
         }
         if (this.el.bossAvatar) {
           const targetSrc = isZBoss ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait;

@@ -34,6 +34,12 @@
       invulnDuration: 0.22
     },
 
+    // Пропорциональный рост статов героев за каждую волну (сохраняет сложность, но не даёт отставать от врагов)
+    PLAYER_SCALING: {
+      hpPerWave: 0.08,
+      damagePerWave: 0.11
+    },
+
     CHARACTERS: {
       andrey: {
         id: 'andrey',
@@ -43,7 +49,7 @@
         portrait: 'assets/portraits/andrey.jpg',
         accent: '#38bdf8',
         secondary: '#0284c7',
-        tagline: 'Чёрный пуховик, каменное лицо и сокрушительный залп дробью.',
+        tagline: 'Каменное лицо, голодный взгляд и сокрушительный залп дробью',
         stats: {
           hp: 96,
           speed: 60,
@@ -87,18 +93,18 @@
         id: 'pasha',
         name: 'Паша',
         role: 'Штурмовик',
-        weaponName: 'Пистолет-пулемёт',
-        portrait: 'assets/portraits/pasha.jpg',
+        weaponName: 'Автомат',
+        portrait: 'assets/portraits/pasha.jpg?v=9',
         accent: '#f59e0b',
         secondary: '#d97706',
-        tagline: 'Вязаный свитер, добрая улыбка и шквал огня на полном ходу.',
+        tagline: 'Хитрая улыбка, громкий крик и шквал автоматного огня',
         stats: {
-          hp: 70,
+          hp: 78,
           speed: 95,
           damage: 54,
           fireRate: 96
         },
-        maxHp: 112,
+        maxHp: 122,
         speed: 308,
         radius: 21,
         weapon: {
@@ -139,7 +145,7 @@
         portrait: 'assets/portraits/lekha.jpg',
         accent: '#c084fc',
         secondary: '#9333ea',
-        tagline: 'Полосатый костюм, золотая цепь и сочные критические выстрелы.',
+        tagline: 'Уверенный шаг, братва всегда рядом и два серьёзных ствола',
         stats: {
           hp: 78,
           speed: 78,
@@ -187,7 +193,7 @@
         portrait: 'assets/portraits/tema.jpg',
         accent: '#10b981',
         secondary: '#059669',
-        tagline: 'Сын бескрайних степей: пробивные стрелы и верная стая лисиц-корсаков.',
+        tagline: 'Сын бескрайних степей: пробивные стрелы и верная стая лисиц-корсаков',
         unlockWave: 10,
         stats: {
           hp: 84,
@@ -271,8 +277,8 @@
     },
 
     ZOMBOTKIN: {
-      name: 'Зомботькин',
-      bossName: 'БОСС-ЗОМБОТЬКИН',
+      name: 'Желчеплюй',
+      bossName: 'БОСС-ЖЕЛЧЕПЛЮЙ',
       portrait: 'assets/portraits/zombotkin.jpg',
       minWave: 4,
       spawnChance: 0.25,
