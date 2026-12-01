@@ -6,6 +6,7 @@
     STORAGE_KEY: 'night_brawl_highscore_v1',
     SAVE_KEY: 'night_brawl_run_save_v1',
     STATS_KEY: 'night_brawl_stats_v1',
+    UNLOCK_KEY: 'night_brawl_unlocks_v1',
     SOUND_KEY: 'night_brawl_sound_enabled_v1',
 
     ARENA: {
@@ -176,10 +177,65 @@
           duration: 3.5,
           color: '#c084fc'
         }
+      },
+
+      tema: {
+        id: 'tema',
+        name: 'Тёма',
+        role: 'Житель степей',
+        weaponName: 'Степной лук',
+        portrait: 'assets/portraits/tema.jpg',
+        accent: '#10b981',
+        secondary: '#059669',
+        tagline: 'Сын бескрайних степей: пробивные стрелы и верная стая лисиц-корсаков.',
+        unlockWave: 10,
+        stats: {
+          hp: 84,
+          speed: 86,
+          damage: 94,
+          fireRate: 58
+        },
+        maxHp: 130,
+        speed: 288,
+        radius: 21,
+        weapon: {
+          type: 'bow',
+          pellets: 1,
+          spread: 0.015,
+          damage: 58,
+          fireDelay: 0.36,
+          reloadTime: 1.25,
+          magSize: 12,
+          bulletSpeed: 1220,
+          bulletRadius: 5,
+          pierce: 1,
+          knockback: 210,
+          critChance: 0.28,
+          critMult: 1.8,
+          screenShake: 4.2,
+          muzzleScale: 0.45,
+          shellColor: null,
+          sound: 'bow'
+        },
+        ultimate: {
+          id: 'foxes',
+          name: 'Сила степей',
+          shortName: 'КОРСАКИ',
+          icon: '🦊',
+          chargeMax: 560,
+          chargePerKill: 44,
+          duration: 0.6,
+          foxCount: 3,
+          foxHits: 10,
+          foxSpeed: 340,
+          foxDamage: 38,
+          foxAttackCooldown: 0.55,
+          color: '#10b981'
+        }
       }
     },
 
-    CHARACTER_ORDER: ['andrey', 'pasha', 'lekha'],
+    CHARACTER_ORDER: ['andrey', 'pasha', 'lekha', 'tema'],
 
     ENEMY: {
       name: 'Боксёр Борис',
@@ -218,8 +274,8 @@
       name: 'Зомботькин',
       bossName: 'БОСС-ЗОМБОТЬКИН',
       portrait: 'assets/portraits/zombotkin.jpg',
-      minWave: 2,
-      spawnChance: 0.22,
+      minWave: 4,
+      spawnChance: 0.25,
       baseHp: 118,
       hpPerWave: 22,
       baseSpeed: 102,

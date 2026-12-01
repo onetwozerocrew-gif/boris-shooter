@@ -26,6 +26,7 @@
       this.screamWaves = [];
       this.spits = [];
       this.puddles = [];
+      this.foxes = [];
       this.lastKillerKind = 'boris';
 
       this.camera = { x: 0, y: 0, shake: 0, shakeX: 0, shakeY: 0 };
@@ -48,6 +49,7 @@
       this.pausedForModal = false;
       this.pausedByUser = false;
       this.heroStats = this._loadHeroStats();
+      this.unlocks = this._loadUnlocks();
 
       this.input = {
         keys: { up: false, down: false, left: false, right: false },
@@ -89,6 +91,7 @@
       this.resize();
       this.ui.updateHighScore(this.highScore);
       this.ui.updateHeroStats(this.heroStats);
+      this.ui.updateUnlocks(this.unlocks);
       this.ui.updateContinueButton(this.loadSavedRun());
       requestAnimationFrame(this._loop.bind(this));
     }
@@ -173,6 +176,44 @@
       } catch (err) {
         return {};
       }
+    }
+
+    _loadUnlocks() {
+      const def = { tema: false, maxWaveCompleted: 0 };
+      try {
+        const raw = localStorage.getItem(NB.CONFIG.UNLOCK_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            def.tema = Boolean(parsed.tema);
+            def.maxWaveCompleted = Number.isFinite(parsed.maxWaveCompleted) ? parsed.maxWaveCompleted : 0;
+          }
+        }
+      } catch (err) {}
+
+      // Если игрок уже доходил до 11-й волны раньше (до этого обновления) — Тёма открывается сразу
+      const keys = Object.keys(this.heroStats || {});
+      for (let i = 0; i < keys.length; i++) {
+        const st = this.heroStats[keys[i]];
+        if (st && st.wave > 10) {
+          def.tema = true;
+          def.maxWaveCompleted = Math.max(def.maxWaveCompleted, st.wave - 1);
+        }
+      }
+      return def;
+    }
+
+    _saveUnlocks() {
+      try {
+        localStorage.setItem(NB.CONFIG.UNLOCK_KEY, JSON.stringify(this.unlocks));
+      } catch (err) {}
+      this.ui.updateUnlocks(this.unlocks);
+    }
+
+    isCharacterUnlocked(charId) {
+      const cfg = NB.CONFIG.CHARACTERS[charId];
+      if (!cfg || !cfg.unlockWave) return true;
+      return Boolean(this.unlocks && this.unlocks[charId]);
     }
 
     _updateAndSaveHeroStats() {
@@ -679,7 +720,11 @@
 
     startGame(charId, savedRun) {
       NB.sound.init();
-      this.selectedCharId = (savedRun && savedRun.charId) || charId || this.selectedCharId;
+      let targetChar = (savedRun && savedRun.charId) || charId || this.selectedCharId;
+      if (!this.isCharacterUnlocked(targetChar)) {
+        targetChar = 'andrey';
+      }
+      this.selectedCharId = targetChar;
       this.arena.resetDecals();
       this.pausedByUser = false;
       this.pausedForModal = false;
@@ -719,6 +764,7 @@
       this.screamWaves = [];
       this.spits = [];
       this.puddles = [];
+      this.foxes = [];
       this.lastKillerKind = 'boris';
 
       if (savedRun) {
@@ -783,10 +829,31 @@
       this.ui.showMenu();
     }
 
+    _getWaveEnemyCount(wave) {
+      // Волны 1–3 — только Борисы (динамичный темп до Босса-Бориса); с 4-й волны подключаются Зомботькины
+      if (wave === 1) return 7;
+      if (wave === 2) return 11;
+      if (wave === 3) return 14;
+      return 12 + (wave - 3) * 3;
+    }
+
     _startNextWave() {
+      const completedWave = this.wave;
       this.wave += 1;
+
+      // Проверяем прохождение 10-й волны для постоянной разблокировки Тёмы
+      if (completedWave > (this.unlocks.maxWaveCompleted || 0)) {
+        this.unlocks.maxWaveCompleted = completedWave;
+        if (completedWave >= NB.CONFIG.CHARACTERS.tema.unlockWave && !this.unlocks.tema) {
+          this.unlocks.tema = true;
+          NB.sound.playUnlock();
+          this.ui.showBanner('🦊 НОВЫЙ ГЕРОЙ ОТКРЫТ: ТЁМА!', false);
+        }
+        this._saveUnlocks();
+      }
+
       const isBossWave = this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
-      this.enemiesToSpawn = 5 + this.wave * 3;
+      this.enemiesToSpawn = this._getWaveEnemyCount(this.wave);
       this.spawnTimer = 0.45;
 
       // Автосохранение в начале каждой волны
@@ -805,9 +872,12 @@
             : '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!',
           true
         );
-      } else {
+      } else if (completedWave !== NB.CONFIG.CHARACTERS.tema.unlockWave) {
         NB.sound.playWaveStart();
-        this.ui.showBanner('ВОЛНА ' + this.wave, false);
+        this.ui.showBanner(
+          this.wave === 4 ? 'ВОЛНА 4 — ПОЯВИЛИСЬ ЗОМБОТЬКИНЫ!' : 'ВОЛНА ' + this.wave,
+          this.wave === 4
+        );
       }
     }
 
@@ -930,6 +1000,25 @@
         this.ui.showBanner('📢 ИСТОШНЫЙ КРИК ПАШИ!', true);
         this._emitScreamPulse(player);
         player.ultTickTimer = 0.52;
+      } else if (ult.id === 'foxes') {
+        NB.sound.playFoxSummon();
+        this.addShake(8);
+        this.ui.showBanner('🦊 СИЛА СТЕПЕЙ — 3 КОРСАКА!', false);
+        // Призываем 3 свежих степных лисиц-корсаков (каждая выдерживает 10 ударов)
+        this.foxes = [];
+        const count = ult.foxCount || 3;
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+          const fx = player.x + Math.cos(a) * 52;
+          const fy = player.y + Math.sin(a) * 52;
+          const fox = new NB.Entities.CorsacFox(fx, fy, i, ult);
+          this.arena.resolveCircle(fox);
+          this.foxes.push(fox);
+          for (let p = 0; p < 8; p++) {
+            const pa = (p / 8) * Math.PI * 2;
+            this.spawnParticle(fx, fy, Math.cos(pa) * 110, Math.sin(pa) * 110, 3.5, '#34d399', 0.28);
+          }
+        }
       }
     }
 
@@ -1107,7 +1196,7 @@
         }
       }
 
-      // Обновление пуль и попаданий по врагам (проверка по отрезку prev->curr исключает пролёты сквозь модельки)
+      // Обновление пуль/стрел и попаданий по врагам (поддержка пробития насквозь для лука)
       const distSegSq = NB.Entities.distToSegmentSq;
       for (let i = this.bullets.length - 1; i >= 0; i--) {
         const b = this.bullets[i];
@@ -1115,13 +1204,18 @@
         if (!b.dead) {
           for (let j = 0; j < this.enemies.length; j++) {
             const e = this.enemies[j];
-            if (e.dead) continue;
+            if (e.dead || b.hitSet.has(e)) continue;
             const hitR = e.radius + b.radius + 4;
             if (distSegSq(e.x, e.y, b.prevX, b.prevY, b.x, b.y) <= hitR * hitR) {
+              b.hitSet.add(e);
               const spd = Math.hypot(b.vx, b.vy) || 1;
               e.takeDamage(b.damage, b.knockback, b.vx / spd, b.vy / spd, b.isCrit, this, false);
-              b.dead = true;
-              break;
+              if (b.pierce > 0) {
+                b.pierce -= 1;
+              } else {
+                b.dead = true;
+                break;
+              }
             }
           }
         }
@@ -1228,6 +1322,12 @@
         if (this.puddles[i].dead) this.puddles.splice(i, 1);
       }
 
+      // Степные лисицы корсаки (союзники Тёмы)
+      for (let i = this.foxes.length - 1; i >= 0; i--) {
+        this.foxes[i].update(dt, this.player, this.arena, this);
+        if (this.foxes[i].dead) this.foxes.splice(i, 1);
+      }
+
       if (this.player.hp <= 0) {
         this._triggerGameOver();
         return;
@@ -1279,7 +1379,8 @@
         pies: this.pies,
         screamWaves: this.screamWaves,
         spits: this.spits,
-        puddles: this.puddles
+        puddles: this.puddles,
+        foxes: this.foxes
       };
 
       // 2.2. Токсичные жёлтые лужи Босса-Зомботькина
@@ -1311,6 +1412,11 @@
             this._drawMiniHpBar(ctx, e.x, e.y - e.radius - 13, 38, e.hp / e.maxHp);
           }
         }
+      }
+
+      // 3.5. Степные лисицы корсаки (союзники Тёмы)
+      for (let i = 0; i < this.foxes.length; i++) {
+        NB.Sprites.drawCorsacFox(ctx, this.foxes[i]);
       }
 
       // 4. Игрок

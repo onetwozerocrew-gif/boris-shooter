@@ -314,7 +314,7 @@
 
       this.muzzleX = mx;
       this.muzzleY = my;
-      this.muzzleTimer = NB.CONFIG.LIGHTING.muzzleDuration;
+      this.muzzleTimer = w.type === 'bow' ? 0 : NB.CONFIG.LIGHTING.muzzleDuration;
 
       for (let i = 0; i < w.pellets; i++) {
         const spreadOffset = (Math.random() - 0.5) * w.spread;
@@ -324,6 +324,9 @@
         const speedJitter = w.pellets > 1 ? 0.9 + Math.random() * 0.2 : 1;
         const dirX = Math.cos(shotAngle);
         const dirY = Math.sin(shotAngle);
+        const isArrow = w.type === 'bow';
+        let pierceLeft = w.pierce || 0;
+        let firstHitEnemy = null;
 
         // Проверка попадания в упор по отрезку от центра игрока до дула, чтобы враги вплотную гарантированно получали урон
         let closestEnemy = null;
@@ -343,10 +346,14 @@
 
         if (closestEnemy) {
           closestEnemy.takeDamage(dmg, w.knockback, dirX, dirY, isCrit, game, false);
-          continue;
+          if (pierceLeft <= 0) {
+            continue;
+          }
+          pierceLeft -= 1;
+          firstHitEnemy = closestEnemy;
         }
 
-        game.bullets.push(new Bullet(
+        const proj = new Bullet(
           mx,
           my,
           dirX * w.bulletSpeed * speedJitter,
@@ -355,26 +362,34 @@
           isCrit,
           w.knockback,
           w.bulletRadius,
-          isCrit ? '#fde047' : '#fb923c'
+          isArrow ? '#34d399' : (isCrit ? '#fde047' : '#fb923c'),
+          isArrow,
+          pierceLeft
+        );
+        if (firstHitEnemy) proj.hitSet.add(firstHitEnemy);
+        game.bullets.push(proj);
+      }
+
+      // Вылет гильзы в сторону (для лука гильз нет)
+      if (w.shellColor) {
+        const ejectAngle = this.angle + Math.PI * 0.52 + (Math.random() - 0.5) * 0.4;
+        const ejectSpeed = 85 + Math.random() * 75;
+        game.shells.push(new ShellCasing(
+          this.x + cos * 12 + perpX * (sideOffset * 0.5),
+          this.y + sin * 12 + perpY * (sideOffset * 0.5),
+          Math.cos(ejectAngle) * ejectSpeed,
+          Math.sin(ejectAngle) * ejectSpeed,
+          w.shellColor
         ));
       }
 
-      // Вылет гильзы в сторону
-      const ejectAngle = this.angle + Math.PI * 0.52 + (Math.random() - 0.5) * 0.4;
-      const ejectSpeed = 85 + Math.random() * 75;
-      game.shells.push(new ShellCasing(
-        this.x + cos * 12 + perpX * (sideOffset * 0.5),
-        this.y + sin * 12 + perpY * (sideOffset * 0.5),
-        Math.cos(ejectAngle) * ejectSpeed,
-        Math.sin(ejectAngle) * ejectSpeed,
-        w.shellColor
-      ));
-
-      // Искры у дула
-      for (let i = 0; i < (w.pellets > 1 ? 7 : 3); i++) {
-        const a = this.angle + (Math.random() - 0.5) * 0.85;
-        const spd = 120 + Math.random() * 210;
-        game.spawnParticle(mx, my, Math.cos(a) * spd, Math.sin(a) * spd, 2.5 + Math.random() * 2.5, '#fef08a', 0.14);
+      // Искры у дула (для лука — лёгкий поток степного ветра)
+      if (w.type !== 'bow') {
+        for (let i = 0; i < (w.pellets > 1 ? 7 : 3); i++) {
+          const a = this.angle + (Math.random() - 0.5) * 0.85;
+          const spd = 120 + Math.random() * 210;
+          game.spawnParticle(mx, my, Math.cos(a) * spd, Math.sin(a) * spd, 2.5 + Math.random() * 2.5, '#fef08a', 0.14);
+        }
       }
 
       game.addShake(w.screenShake);
@@ -414,9 +429,9 @@
     }
   }
 
-  // ===== ПУЛЯ =====
+  // ===== ПУЛЯ / СТРЕЛА ЛУКА =====
   class Bullet {
-    constructor(x, y, vx, vy, damage, isCrit, knockback, radius, color) {
+    constructor(x, y, vx, vy, damage, isCrit, knockback, radius, color, isArrow, pierce) {
       this.x = x;
       this.y = y;
       this.prevX = x;
@@ -428,7 +443,10 @@
       this.knockback = knockback;
       this.radius = radius;
       this.color = color;
-      this.life = 1.1;
+      this.isArrow = Boolean(isArrow);
+      this.pierce = pierce || 0;
+      this.hitSet = new Set();
+      this.life = 1.25;
       this.dead = false;
     }
 
@@ -448,13 +466,71 @@
         for (let i = 0; i < 5; i++) {
           const a = Math.atan2(-this.vy, -this.vx) + (Math.random() - 0.5) * 1.6;
           const spd = 80 + Math.random() * 140;
-          game.spawnParticle(this.prevX, this.prevY, Math.cos(a) * spd, Math.sin(a) * spd, 2.5, '#fde047', 0.16);
+          game.spawnParticle(this.prevX, this.prevY, Math.cos(a) * spd, Math.sin(a) * spd, 2.5, this.isArrow ? '#34d399' : '#fde047', 0.16);
         }
       }
     }
 
     draw(ctx) {
       ctx.save();
+      if (this.isArrow) {
+        const ang = Math.atan2(this.vy, this.vx);
+        // Изумрудный воздушный след стрелы
+        ctx.strokeStyle = this.isCrit ? 'rgba(253, 224, 71, 0.72)' : 'rgba(52, 211, 153, 0.62)';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(this.prevX, this.prevY);
+        ctx.lineTo(this.x, this.y);
+        ctx.stroke();
+
+        ctx.translate(this.x, this.y);
+        ctx.rotate(ang);
+
+        // Древко стрелы с чёрным контуром
+        ctx.strokeStyle = '#0b0d14';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-18, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-18, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+
+        // Оперение
+        ctx.fillStyle = this.isCrit ? '#fde047' : '#10b981';
+        ctx.strokeStyle = '#0b0d14';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-18, 0);
+        ctx.lineTo(-24, -5);
+        ctx.lineTo(-14, -3.5);
+        ctx.lineTo(-14, 3.5);
+        ctx.lineTo(-24, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Наконечник
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(15, 0);
+        ctx.lineTo(6, -4.5);
+        ctx.lineTo(8, 0);
+        ctx.lineTo(6, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+        return;
+      }
+
       // Светящийся след пули
       ctx.strokeStyle = this.isCrit ? 'rgba(253, 224, 71, 0.85)' : 'rgba(251, 146, 60, 0.72)';
       ctx.lineWidth = this.isCrit ? this.radius * 1.9 : this.radius * 1.5;
@@ -1260,6 +1336,21 @@
         return;
       }
 
+      // Попадание плевка в степную лисицу корсака (-1 удар из 10)
+      if (game.foxes && game.foxes.length > 0) {
+        for (let i = 0; i < game.foxes.length; i++) {
+          const fox = game.foxes[i];
+          if (fox.dead) continue;
+          const fHitR = fox.radius + this.radius;
+          if (distToSegmentSq(fox.x, fox.y, this.prevX, this.prevY, this.x, this.y) <= fHitR * fHitR) {
+            this.dead = true;
+            fox.takeHit(this.prevX, this.prevY, game);
+            this._splash(this.x, this.y, game, this.dropsPuddle);
+            return;
+          }
+        }
+      }
+
       // Попадание в игрока
       const hitR = player.radius + this.radius;
       if (distToSegmentSq(player.x, player.y, this.prevX, this.prevY, this.x, this.y) <= hitR * hitR) {
@@ -1317,6 +1408,168 @@
     }
   }
 
+  // ===== СТЕПНАЯ ЛИСИЦА КОРСАК (СУПЕР-СИЛА ТЁМЫ: 3 ЛИСИЦЫ, КАЖДАЯ ДЕРЖИТ 10 УДАРОВ) =====
+  class CorsacFox {
+    constructor(x, y, index, ultCfg) {
+      this.x = x;
+      this.y = y;
+      this.radius = 15;
+      this.angle = (index / 3) * Math.PI * 2;
+      this.walkTime = Math.random() * 10;
+      this.maxHits = (ultCfg && ultCfg.foxHits) || 10;
+      this.hitsLeft = this.maxHits;
+      this.speed = (ultCfg && ultCfg.foxSpeed) || 340;
+      this.damage = (ultCfg && ultCfg.foxDamage) || 38;
+      this.attackDelay = (ultCfg && ultCfg.foxAttackCooldown) || 0.55;
+      this.invulnTimer = 0.25;
+      this.hitFlash = 0;
+      this.attackCooldown = 0.12;
+      this.biteAnim = 0;
+      this.retargetTimer = 0;
+      this.target = null;
+      this.orbitOffset = (index / 3) * Math.PI * 2;
+      this.knockVx = 0;
+      this.knockVy = 0;
+      this.dead = false;
+    }
+
+    _pickRandomTarget(enemies) {
+      const alive = [];
+      for (let i = 0; i < enemies.length; i++) {
+        if (!enemies[i].dead) alive.push(enemies[i]);
+      }
+      if (alive.length === 0) return null;
+      return alive[Math.floor(Math.random() * alive.length)];
+    }
+
+    takeHit(fromX, fromY, game) {
+      if (this.dead || this.invulnTimer > 0) return false;
+      this.hitsLeft -= 1;
+      this.invulnTimer = 0.45;
+      this.hitFlash = 0.16;
+
+      const dx = this.x - fromX;
+      const dy = this.y - fromY;
+      const dist = Math.hypot(dx, dy) || 1;
+      this.knockVx = (dx / dist) * 210;
+      this.knockVy = (dy / dist) * 210;
+
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 120;
+        game.spawnParticle(this.x, this.y, Math.cos(a) * spd, Math.sin(a) * spd, 3.2, '#f59e0b', 0.22);
+      }
+
+      if (this.hitsLeft <= 0) {
+        this.dead = true;
+        game.spawnText(this.x, this.y - 20, '🦊 УБЕЖАЛ!', '#fbbf24', 15);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          game.spawnParticle(this.x, this.y, Math.cos(a) * 130, Math.sin(a) * 130, 4, '#fde68a', 0.3);
+        }
+      }
+      return true;
+    }
+
+    update(dt, player, arena, game) {
+      if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+      if (this.attackCooldown > 0) this.attackCooldown -= dt;
+      if (this.biteAnim > 0) this.biteAnim = Math.max(0, this.biteAnim - dt * 4.5);
+      if (this.retargetTimer > 0) this.retargetTimer -= dt;
+
+      if (!this.target || this.target.dead || this.retargetTimer <= 0) {
+        this.target = this._pickRandomTarget(game.enemies);
+        // Периодически меняет случайную цель, создавая живую суету стаи корсаков
+        this.retargetTimer = 2.6 + Math.random() * 2.2;
+      }
+
+      const prevX = this.x;
+      const prevY = this.y;
+
+      if (this.target && !this.target.dead) {
+        const dx = this.target.x - this.x;
+        const dy = this.target.y - this.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 14);
+
+        const stopDist = this.radius + this.target.radius + 4;
+        if (dist > stopDist) {
+          this.x += (nx * this.speed + this.knockVx) * dt;
+          this.y += (ny * this.speed + this.knockVy) * dt;
+          this.walkTime += dt;
+        } else {
+          this.x += this.knockVx * dt;
+          this.y += this.knockVy * dt;
+          this.walkTime += dt * 0.7;
+        }
+
+        // Атака укусом в прыжке
+        if (dist <= stopDist + 10 && this.attackCooldown <= 0) {
+          this.attackCooldown = this.attackDelay;
+          this.biteAnim = 1;
+          NB.sound.playFoxBite();
+          this.target.takeDamage(this.damage, 165, nx, ny, false, game, true);
+          if (Math.random() < 0.35) {
+            game.spawnText(this.target.x, this.target.y - 24, 'КЛАЦ!', '#34d399', 15);
+          }
+          // После серии укусов может перескочить на другого случайного врага
+          if (this.target.dead) {
+            this.target = this._pickRandomTarget(game.enemies);
+          }
+        }
+
+        arena.resolveCircle(this);
+
+        // Обход препятствий
+        if (dist > stopDist) {
+          const moved = Math.hypot(this.x - prevX, this.y - prevY);
+          if (moved < this.speed * dt * 0.3) {
+            this.x += -ny * this.speed * dt * 0.9;
+            this.y += nx * this.speed * dt * 0.9;
+            arena.resolveCircle(this);
+          }
+        }
+      } else {
+        // Между волнами корсаки кружат вокруг Тёмы
+        const oa = game.time * 2.2 + this.orbitOffset;
+        const tx = player.x + Math.cos(oa) * 74;
+        const ty = player.y + Math.sin(oa) * 74;
+        const dx = tx - this.x;
+        const dy = ty - this.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 8) {
+          this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 12);
+          const spd = Math.min(this.speed, dist * 4.5);
+          this.x += (dx / dist) * spd * dt;
+          this.y += (dy / dist) * spd * dt;
+          this.walkTime += dt * 0.85;
+        }
+        arena.resolveCircle(this);
+      }
+
+      const damp = Math.exp(-10 * dt);
+      this.knockVx *= damp;
+      this.knockVy *= damp;
+
+      // Враги при контакте наносят корсаку ровно 1 удар (из 10)
+      if (this.invulnTimer <= 0) {
+        for (let i = 0; i < game.enemies.length; i++) {
+          const e = game.enemies[i];
+          if (e.dead) continue;
+          const d = Math.hypot(e.x - this.x, e.y - this.y);
+          if (d <= this.radius + e.radius + 5) {
+            this.takeHit(e.x, e.y, game);
+            break;
+          }
+        }
+      }
+    }
+  }
+
   NB.Entities = {
     Player: Player,
     Bullet: Bullet,
@@ -1330,6 +1583,7 @@
     ScreamWave: ScreamWave,
     SpitProjectile: SpitProjectile,
     ToxicPuddle: ToxicPuddle,
+    CorsacFox: CorsacFox,
     distToSegmentSq: distToSegmentSq
   };
 })(window.NightBrawl = window.NightBrawl || {});

@@ -129,6 +129,10 @@
         // Резкий скорострельный ПП
         this._playNoise(0.075, 'bandpass', 1800, 620, 0.18);
         this._playTone('square', 340, 110, 0.06, 0.11);
+      } else if (kind === 'bow') {
+        // Упругий щелчок тетивы и свист стрелы
+        this._playTone('triangle', 340, 120, 0.11, 0.18);
+        this._playNoise(0.12, 'bandpass', 2400, 950, 0.14);
       } else {
         // Звонкий пистолет/револьвер Лёхи
         this._playNoise(0.13, 'bandpass', 1650, 320, 0.24);
@@ -291,6 +295,27 @@
       if (!this._canPlay()) return;
       this._playNoise(0.18, 'highpass', 1900, 900, 0.16);
       this._playTone('triangle', 260, 110, 0.14, 0.12);
+    }
+
+    playFoxSummon() {
+      if (!this._canPlay()) return;
+      // Степной зов ветра и звонкое тявканье корсаков
+      this._playNoise(0.28, 'bandpass', 900, 2100, 0.16);
+      this._playTone('triangle', 520, 880, 0.12, 0.15, 0.04);
+      this._playTone('triangle', 660, 1080, 0.14, 0.15, 0.15);
+    }
+
+    playFoxBite() {
+      if (!this._canPlay()) return;
+      this._playTone('sawtooth', 480, 180, 0.075, 0.14);
+      this._playNoise(0.06, 'highpass', 1600, 900, 0.1);
+    }
+
+    playUnlock() {
+      if (!this._canPlay()) return;
+      this._playTone('triangle', 523, 659, 0.12, 0.18);
+      this._playTone('triangle', 659, 784, 0.12, 0.18, 0.11);
+      this._playTone('triangle', 784, 1046, 0.24, 0.2, 0.22);
     }
   }
 

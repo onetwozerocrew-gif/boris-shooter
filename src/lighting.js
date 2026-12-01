@@ -96,6 +96,12 @@
           const sd = Math.hypot(x - sw.x, y - sw.y);
           if (sd < sw.radius + 70) vis = Math.max(vis, 0.9);
         }
+        const foxes = extras.foxes || [];
+        for (let i = 0; i < foxes.length; i++) {
+          const fx = foxes[i];
+          const fd = Math.hypot(x - fx.x, y - fx.y);
+          if (fd < 110) vis = Math.max(vis, 0.78);
+        }
       }
 
       return Math.min(1, Math.max(0, vis));
@@ -112,6 +118,7 @@
       const screamWaves = (extras && extras.screamWaves) || [];
       const spits = (extras && extras.spits) || [];
       const puddles = (extras && extras.puddles) || [];
+      const foxes = (extras && extras.foxes) || [];
 
       const px = (player.x - camera.x) * z;
       const py = (player.y - camera.y) * z;
@@ -280,6 +287,20 @@
         ctx.fillStyle = pGrad;
         ctx.beginPath();
         ctx.arc(pxP, pyP, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < foxes.length; i++) {
+        const fx = foxes[i];
+        const fxX = (fx.x - camera.x) * z;
+        const fxY = (fx.y - camera.y) * z;
+        const fr = 88 * z;
+        const fGrad = ctx.createRadialGradient(fxX, fxY, 6 * z, fxX, fxY, fr);
+        fGrad.addColorStop(0, 'rgba(0,0,0,0.82)');
+        fGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fGrad;
+        ctx.beginPath();
+        ctx.arc(fxX, fxY, fr, 0, Math.PI * 2);
         ctx.fill();
       }
 

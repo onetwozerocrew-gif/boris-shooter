@@ -13,6 +13,7 @@
       this.onResume = null;
       this._bannerTimer = null;
       this._heroStats = {};
+      this._unlocks = { tema: false, maxWaveCompleted: 0 };
 
       this.el = {
         menuScreen: document.getElementById('menu-screen'),
@@ -94,6 +95,11 @@
       }
     }
 
+    _isUnlocked(cfg) {
+      if (!cfg || !cfg.unlockWave) return true;
+      return Boolean(this._unlocks && this._unlocks[cfg.id]);
+    }
+
     _renderCharacterCards() {
       const container = this.el.charCards;
       container.innerHTML = '';
@@ -101,26 +107,34 @@
 
       for (let i = 0; i < order.length; i++) {
         const cfg = NB.CONFIG.CHARACTERS[order[i]];
+        const unlocked = this._isUnlocked(cfg);
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'char-card' + (cfg.id === this.selectedCharId ? ' selected' : '');
+        card.className = 'char-card' +
+          (unlocked && cfg.id === this.selectedCharId ? ' selected' : '') +
+          (!unlocked ? ' locked' : '');
         card.dataset.charId = cfg.id;
         card.style.setProperty('--accent', cfg.accent);
         card.style.setProperty('--secondary', cfg.secondary);
 
         const best = this._heroStats && this._heroStats[cfg.id];
-        const bestHtml = best && best.score > 0
+        const bestHtml = unlocked && best && best.score > 0
           ? '<div class="card-best">🏆 Лучший: ' + best.score + ' (В' + best.wave + ')</div>'
           : '';
 
+        const lockBanner = !unlocked
+          ? '<div class="card-lock-msg">🔒 Пройди ' + cfg.unlockWave + '-ю волну (' + Math.min(cfg.unlockWave, this._unlocks.maxWaveCompleted || 0) + '/' + cfg.unlockWave + ')</div>'
+          : '';
+
         card.innerHTML =
-          '<div class="card-role">' + cfg.role + '</div>' +
+          '<div class="card-role">' + (unlocked ? cfg.role : '🔒 ЗАКРЫТ') + '</div>' +
           '<div class="card-portrait-wrap">' +
             '<img class="card-portrait" src="' + cfg.portrait + '" alt="' + cfg.name + '" />' +
           '</div>' +
           '<h2 class="card-name">' + cfg.name + '</h2>' +
           '<div class="card-weapon">' + cfg.weaponName + '</div>' +
           '<div class="card-ult">' + cfg.ultimate.icon + ' Супер: ' + cfg.ultimate.name + '</div>' +
+          lockBanner +
           bestHtml +
           '<p class="card-tagline">' + cfg.tagline + '</p>' +
           '<div class="card-stats">' +
@@ -132,8 +146,15 @@
 
         const self = this;
         card.addEventListener('click', function () {
-          self.selectCharacter(cfg.id);
           NB.sound.init();
+          if (!unlocked) {
+            NB.sound.playEmpty();
+            card.classList.remove('shake-lock');
+            void card.offsetWidth;
+            card.classList.add('shake-lock');
+            return;
+          }
+          self.selectCharacter(cfg.id);
           NB.sound.playClick();
         });
 
@@ -313,6 +334,15 @@
 
     updateHeroStats(statsByChar) {
       this._heroStats = statsByChar || {};
+      this._renderCharacterCards();
+    }
+
+    updateUnlocks(unlocks) {
+      this._unlocks = unlocks || { tema: false, maxWaveCompleted: 0 };
+      const curCfg = NB.CONFIG.CHARACTERS[this.selectedCharId];
+      if (curCfg && !this._isUnlocked(curCfg)) {
+        this.selectedCharId = 'andrey';
+      }
       this._renderCharacterCards();
     }
 

@@ -736,6 +736,274 @@
     ctx.restore();
   }
 
+  // ===== ТЁМА (ЖИТЕЛЬ СТЕПЕЙ): серая футболка, степной жилет, колчан со стрелами, изогнутый лук =====
+  function drawTema(ctx, p) {
+    const walk = p.walkTime * 12.5;
+    const moving = p.isMoving;
+    const drawBack = Math.min(6, p.recoilOffset * 0.75);
+
+    drawShadow(ctx, 22, 20);
+    // Степные кожаные сапоги
+    drawFeet(ctx, walk, moving, '#5c3d28', '#5c3d28', 11.5);
+
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = OUTLINE;
+
+    // Колчан со стрелами за спиной
+    ctx.save();
+    ctx.translate(-14, -8);
+    ctx.rotate(-0.45);
+    ctx.fillStyle = '#78350f';
+    drawRoundedRect(ctx, -6, -5, 13, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Яркое оперение стрел торчит из колчана
+    ctx.fillStyle = '#34d399';
+    ctx.fillRect(-9, -4, 4, 2.5);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-10, -1, 5, 2.5);
+    ctx.fillStyle = '#34d399';
+    ctx.fillRect(-9, 2, 4, 2.5);
+    ctx.restore();
+
+    // Крепкий торс в светло-серой футболке и степном песочно-кожаном жилете
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 15.5, 20.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Степной жилет с кожаным орнаментом
+    ctx.fillStyle = '#a16207';
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 13, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Изумрудная степная тесьма на плечах жилета
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -15);
+    ctx.lineTo(6, -13);
+    ctx.moveTo(-6, 15);
+    ctx.lineTo(6, 13);
+    ctx.stroke();
+
+    // Руки: левая вытянута вперёд держит лук, правая натягивает тетиву
+    ctx.fillStyle = '#f2c1a0';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    drawRoundedRect(ctx, 4, -14.5, 19, 7.5, 3.8);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 2 - drawBack * 0.7, 7, 15, 7.5, 3.8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Изогнутый деревянный степной лук с тетивой
+    ctx.save();
+    ctx.translate(18, 0);
+    // Тетива
+    ctx.strokeStyle = '#fef9c3';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(2, -20);
+    ctx.lineTo(-4 - drawBack, 0);
+    ctx.lineTo(2, 20);
+    ctx.stroke();
+
+    // Плечи лука (рекурсивная степная форма)
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(2, -20);
+    ctx.quadraticCurveTo(14, -10, 10, 0);
+    ctx.quadraticCurveTo(14, 10, 2, 20);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(2, -20);
+    ctx.quadraticCurveTo(14, -10, 10, 0);
+    ctx.quadraticCurveTo(14, 10, 2, 20);
+    ctx.stroke();
+
+    // Стрела на тетиве (пока не перезаряжается)
+    if (!p.reloading && p.ammo > 0) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-4 - drawBack, 0);
+      ctx.lineTo(18 - drawBack * 0.5, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(22 - drawBack * 0.5, 0);
+      ctx.lineTo(15 - drawBack * 0.5, -3.5);
+      ctx.lineTo(15 - drawBack * 0.5, 3.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Голова Тёмы: крепкая, короткий тёмный ёжик с характерной линией лба
+    ctx.fillStyle = '#f3c3a2';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Короткий ёжик
+    ctx.fillStyle = '#4a3a2c';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 10.9, Math.PI * 0.36, Math.PI * 1.64);
+    ctx.quadraticCurveTo(3.8, -4.5, 4.5, 0);
+    ctx.quadraticCurveTo(3.8, 4.5, 2.2, 9.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Сосредоточенные глаза охотника
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(7.4, -3.6, 1.5, 0, Math.PI * 2);
+    ctx.arc(7.4, 3.6, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b2b20';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(5.8, -6);
+    ctx.lineTo(8.6, -1.6);
+    ctx.moveTo(5.8, 6);
+    ctx.lineTo(8.6, 1.6);
+    ctx.stroke();
+  }
+
+  // ===== СТЕПНАЯ ЛИСИЦА КОРСАК (СОЮЗНИК ТЁМЫ, 10 УДАРОВ) =====
+  function drawCorsacFox(ctx, fox) {
+    const run = fox.walkTime * 16;
+    const wag = Math.sin(fox.walkTime * 12) * 0.25;
+    const lunge = fox.biteAnim > 0 ? Math.sin(fox.biteAnim * Math.PI) * 8 : 0;
+
+    ctx.save();
+    ctx.translate(fox.x, fox.y);
+
+    // Мигание при получении удара
+    if (fox.hitFlash > 0) {
+      ctx.globalAlpha = 0.72;
+    }
+
+    ctx.rotate(fox.angle);
+    ctx.translate(lunge, 0);
+
+    // Мягкая тень и лёгкий золотисто-изумрудный ореол союзника
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.4;
+
+    // Пушистый хвост корсака (песочно-рыжий с тёмным кончиком)
+    ctx.save();
+    ctx.translate(-12, 0);
+    ctx.rotate(wag);
+    ctx.fillStyle = '#e5a55d';
+    ctx.beginPath();
+    ctx.ellipse(-9, 0, 11, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Тёмный кончик хвоста (фишка лисицы-корсака!)
+    ctx.fillStyle = '#3f3f46';
+    ctx.beginPath();
+    ctx.ellipse(-16.5, 0, 4.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Шустрые лапки в беге
+    const stride = Math.sin(run) * 5;
+    ctx.fillStyle = '#c27d38';
+    ctx.beginPath();
+    ctx.ellipse(6 + stride, -9, 5, 3, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(6 - stride, 9, 5, 3, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(-7 - stride, -8.5, 5, 3, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(-7 + stride, 8.5, 5, 3, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Изящное песочно-рыжее тело корсака
+    ctx.fillStyle = fox.hitFlash > 0 ? '#ffffff' : '#eab36c';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 14, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Светлый песочный подшёрсток на спине
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 9, 4.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Заострённая лисья мордочка
+    ctx.fillStyle = fox.hitFlash > 0 ? '#ffffff' : '#f4be75';
+    ctx.beginPath();
+    ctx.moveTo(7, -8.5);
+    ctx.quadraticCurveTo(18, -5.5, 22, 0);
+    ctx.quadraticCurveTo(18, 5.5, 7, 8.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Большие уши корсака (главная внешняя черта степной лисицы!)
+    ctx.fillStyle = '#d98a3c';
+    ctx.beginPath();
+    ctx.moveTo(5, -7);
+    ctx.lineTo(1, -15.5);
+    ctx.lineTo(12, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(5, 7);
+    ctx.lineTo(1, 15.5);
+    ctx.lineTo(12, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Чёрный носик и хитрые глазки
+    ctx.fillStyle = '#090b12';
+    ctx.beginPath();
+    ctx.arc(21, 0, 2.1, 0, Math.PI * 2);
+    ctx.arc(13.5, -3.2, 1.5, 0, Math.PI * 2);
+    ctx.arc(13.5, 3.2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Компактная полоска оставшихся ударов (из 10) над лисицей
+    const w = 32;
+    const h = 4.5;
+    const bx = fox.x - w / 2;
+    const by = fox.y - 24;
+    ctx.save();
+    ctx.fillStyle = '#0b0d14';
+    ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(bx, by, w, h);
+    ctx.fillStyle = fox.hitsLeft <= 3 ? '#f59e0b' : '#10b981';
+    ctx.fillRect(bx, by, w * Math.max(0, fox.hitsLeft / fox.maxHits), h);
+    ctx.restore();
+  }
+
   // Главный метод отрисовки игрока
   function drawPlayer(ctx, player) {
     ctx.save();
@@ -763,14 +1031,16 @@
       drawAndrey(ctx, player);
     } else if (player.id === 'pasha') {
       drawPasha(ctx, player);
+    } else if (player.id === 'tema') {
+      drawTema(ctx, player);
     } else {
       drawLekha(ctx, player);
     }
 
     ctx.restore();
 
-    // Вспышка выстрела поверх ствола
-    if (player.muzzleTimer > 0) {
+    // Вспышка выстрела поверх ствола (у лука вспышка не нужна)
+    if (player.muzzleTimer > 0 && player.cfg.weapon.type !== 'bow') {
       drawMuzzleFlash(ctx, player.muzzleX, player.muzzleY, player.angle, player.cfg.weapon.muzzleScale);
     }
   }
@@ -1263,6 +1533,7 @@
     drawPlayer: drawPlayer,
     drawBoris: drawBoris,
     drawZombotkin: drawZombotkin,
+    drawCorsacFox: drawCorsacFox,
     drawSpitProjectile: drawSpitProjectile,
     drawToxicPuddle: drawToxicPuddle,
     drawPickup: drawPickup,
