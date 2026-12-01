@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Ночной замес — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -29,7 +29,10 @@
   <!-- СТАРТОВЫЙ ЭКРАН ВЫБОРА ГЕРОЯ -->
   <section id="menu-screen" class="overlay-screen">
     <div class="menu-topbar">
-      <div class="record-chip">🏆 РЕКОРД: <span id="menu-highscore">0</span></div>
+      <div class="topbar-chips">
+        <div class="record-chip">🏆 РЕКОРД: <span id="menu-highscore">0</span></div>
+        <div class="record-chip coin-chip">🪙 <span id="menu-coins">0</span></div>
+      </div>
       <div class="topbar-actions">
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
         <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
@@ -51,6 +54,7 @@
       <div id="hero-desc-toast" class="hero-desc-toast hidden" role="status" aria-live="polite"></div>
 
       <div class="menu-actions">
+        <button id="btn-shop" type="button" class="comic-btn secondary shop-btn">🛒 МАГАЗИН</button>
         <button id="btn-continue" type="button" class="comic-btn success continue-btn hidden">▶ ПРОДОЛЖИТЬ</button>
         <button id="btn-play" type="button" class="comic-btn primary play-btn">В БОЙ!</button>
       </div>
@@ -71,7 +75,7 @@
         <span><b>Сила / ⚡ / R</b> — сила, рывок, перезарядка</span>
       </div>
     </div>
-    <div id="app-version" class="app-version" aria-label="Версия игры">v1.11</div>
+    <div id="app-version" class="app-version" aria-label="Версия игры">v1.12</div>
   </section>
 
   <!-- ИГРОВОЙ HUD -->
@@ -184,6 +188,19 @@
     </div>
   </section>
 
+  <!-- МАГАЗИН УЛУЧШЕНИЙ ЗА МОНЕТЫ -->
+  <section id="shop-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div class="shop-card">
+      <div class="shop-header">
+        <h2 class="shop-title">🛒 МАГАЗИН</h2>
+        <div class="record-chip coin-chip">🪙 <span id="shop-coins">0</span></div>
+      </div>
+      <p class="shop-sub">Монеты падают за каждого врага. Улучшения остаются навсегда</p>
+      <div id="shop-list" class="shop-list"></div>
+      <button id="btn-shop-close" type="button" class="comic-btn primary shop-close">ГОТОВО</button>
+    </div>
+  </section>
+
   <!-- ЭКРАН ПАУЗЫ -->
   <section id="pause-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
     <div class="pause-card">
@@ -223,6 +240,7 @@
         <div>
           <h2 class="gameover-title">НОКАУТ!</h2>
           <p id="go-sub" class="gameover-sub">Боксёр Борис отправил тебя в нокаут</p>
+          <p id="go-coins" class="gameover-coins">+0 🪙 за забег</p>
         </div>
       </div>
 
@@ -269,14 +287,14 @@
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js?v=11"></script>
-  <script src="src/audio.js?v=11"></script>
-  <script src="src/sprites.js?v=11"></script>
-  <script src="src/arena.js?v=11"></script>
-  <script src="src/lighting.js?v=11"></script>
-  <script src="src/entities.js?v=11"></script>
-  <script src="src/game.js?v=11"></script>
-  <script src="src/ui.js?v=11"></script>
-  <script src="src/main.js?v=11"></script>
+  <script src="src/config.js?v=12"></script>
+  <script src="src/audio.js?v=12"></script>
+  <script src="src/sprites.js?v=12"></script>
+  <script src="src/arena.js?v=12"></script>
+  <script src="src/lighting.js?v=12"></script>
+  <script src="src/entities.js?v=12"></script>
+  <script src="src/game.js?v=12"></script>
+  <script src="src/ui.js?v=12"></script>
+  <script src="src/main.js?v=12"></script>
 </body>
 </html>

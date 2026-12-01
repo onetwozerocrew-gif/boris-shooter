@@ -14,6 +14,9 @@
       this._bannerTimer = null;
       this._heroStats = {};
       this._unlocks = { tema: false, maxWaveCompleted: 0 };
+      this._coins = 0;
+      this._upgrades = {};
+      this.onBuyUpgrade = null;
 
       this.el = {
         menuScreen: document.getElementById('menu-screen'),
@@ -26,6 +29,13 @@
         btnContinue: document.getElementById('btn-continue'),
         menuHighScore: document.getElementById('menu-highscore'),
         appVersion: document.getElementById('app-version'),
+        menuCoins: document.getElementById('menu-coins'),
+        btnShop: document.getElementById('btn-shop'),
+        shopScreen: document.getElementById('shop-screen'),
+        shopCoins: document.getElementById('shop-coins'),
+        shopList: document.getElementById('shop-list'),
+        btnShopClose: document.getElementById('btn-shop-close'),
+        goCoins: document.getElementById('go-coins'),
 
         btnPause: document.getElementById('btn-pause'),
         pauseSub: document.getElementById('pause-sub'),
@@ -135,10 +145,16 @@
           ? cfg.ultimate.icon + ' ' + cfg.ultimate.name
           : cfg.ultimate.icon + ' Сила: ' + cfg.ultimate.name;
 
+        const upgLevel = (this._upgrades && this._upgrades[cfg.id]) || 0;
+        const upgBadge = upgLevel > 0
+          ? '<div class="card-upg-badge" title="Уровень улучшения">' + '★'.repeat(upgLevel) + '</div>'
+          : '';
+
         card.innerHTML =
           '<div class="card-role">' + (unlocked ? cfg.role : '🔒 ЗАКРЫТ') + '</div>' +
           '<div class="card-portrait-wrap">' +
             '<img class="card-portrait" src="' + cfg.portrait + '" alt="' + cfg.name + '" />' +
+            upgBadge +
           '</div>' +
           '<h2 class="card-name">' + cfg.name + '</h2>' +
           '<div class="card-weapon">' + cfg.weaponName + '</div>' +
@@ -205,6 +221,28 @@
       if (this.el.heroDescToast) {
         this.el.heroDescToast.addEventListener('click', function () {
           self.hideHeroDescToast();
+        });
+      }
+
+      if (this.el.btnShop) {
+        this.el.btnShop.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          self.hideHeroDescToast();
+          self.openShop();
+        });
+      }
+
+      if (this.el.btnShopClose) {
+        this.el.btnShopClose.addEventListener('click', function () {
+          NB.sound.playClick();
+          self.closeShop();
+        });
+      }
+
+      if (this.el.shopScreen) {
+        this.el.shopScreen.addEventListener('click', function (e) {
+          if (e.target === self.el.shopScreen) self.closeShop();
         });
       }
 
@@ -355,6 +393,96 @@
       this._renderCharacterCards();
     }
 
+    // ===== МАГАЗИН УЛУЧШЕНИЙ =====
+    updateShop(coins, upgrades) {
+      this._coins = coins || 0;
+      this._upgrades = upgrades || {};
+      if (this.el.menuCoins) this.el.menuCoins.textContent = String(this._coins);
+      if (this.el.shopCoins) this.el.shopCoins.textContent = String(this._coins);
+      this._renderCharacterCards();
+      if (this.el.shopScreen && !this.el.shopScreen.classList.contains('hidden')) {
+        this._renderShop();
+      }
+    }
+
+    openShop() {
+      if (!this.el.shopScreen) return;
+      this._renderShop();
+      this.el.shopScreen.classList.remove('hidden');
+    }
+
+    closeShop() {
+      if (this.el.shopScreen) this.el.shopScreen.classList.add('hidden');
+    }
+
+    _formatUpgradeValue(upg, value) {
+      if (upg.format === 'percent') return Math.round(value * 100) + '%';
+      if (upg.format === 'seconds') return value.toFixed(2) + ' с';
+      return String(value);
+    }
+
+    _renderShop() {
+      const list = this.el.shopList;
+      if (!list) return;
+      list.innerHTML = '';
+      const upCfg = NB.CONFIG.UPGRADES;
+      const order = NB.CONFIG.CHARACTER_ORDER;
+      const self = this;
+
+      for (let i = 0; i < order.length; i++) {
+        const cfg = NB.CONFIG.CHARACTERS[order[i]];
+        const upg = upCfg.heroes[cfg.id];
+        if (!upg) continue;
+
+        const lvl = this._upgrades[cfg.id] || 0;
+        const isMax = lvl >= 3;
+        const unlocked = this._isUnlocked(cfg);
+        const cost = isMax ? 0 : upCfg.costs[lvl];
+        const canBuy = unlocked && !isMax && this._coins >= cost;
+
+        const curVal = lvl > 0 ? upg.levels[lvl - 1] : cfg.weapon[upg.stat];
+        const valueHtml = isMax
+          ? '<b>' + this._formatUpgradeValue(upg, curVal) + '</b>'
+          : this._formatUpgradeValue(upg, curVal) + ' → <b>' + this._formatUpgradeValue(upg, upg.levels[lvl]) + '</b>';
+
+        let pips = '';
+        for (let p = 0; p < 3; p++) {
+          pips += '<span class="shop-pip' + (p < lvl ? ' on' : '') + '"></span>';
+        }
+
+        let btnText = '🪙 ' + cost;
+        if (isMax) btnText = 'МАКС';
+        else if (!unlocked) btnText = '🔒';
+
+        const row = document.createElement('div');
+        row.className = 'shop-row' + (isMax ? ' maxed' : '');
+        row.style.setProperty('--accent', cfg.accent);
+        row.innerHTML =
+          '<img class="shop-portrait" src="' + cfg.portrait + '" alt="' + cfg.name + '" />' +
+          '<div class="shop-info">' +
+            '<div class="shop-name">' + cfg.name + ' <span class="shop-pips">' + pips + '</span></div>' +
+            '<div class="shop-upg">' + upg.label + ': ' + valueHtml + '</div>' +
+          '</div>';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'comic-btn shop-buy' + (canBuy ? ' success' : ' dark');
+        btn.textContent = btnText;
+        btn.disabled = !canBuy;
+        btn.addEventListener('click', function () {
+          if (!canBuy || !self.onBuyUpgrade) return;
+          const ok = self.onBuyUpgrade(cfg.id);
+          if (ok) {
+            NB.sound.playUnlock();
+          } else {
+            NB.sound.playEmpty();
+          }
+        });
+        row.appendChild(btn);
+        list.appendChild(row);
+      }
+    }
+
     updateUnlocks(unlocks) {
       this._unlocks = unlocks || { tema: false, maxWaveCompleted: 0 };
       const curCfg = NB.CONFIG.CHARACTERS[this.selectedCharId];
@@ -463,6 +591,9 @@
       this.el.goWave.textContent = String(summary.wave);
       this.el.goKills.textContent = String(summary.kills);
       this.el.goRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
+      if (this.el.goCoins) {
+        this.el.goCoins.textContent = '+' + (summary.coinsEarned || 0) + ' 🪙 за забег · всего ' + (summary.coinsTotal || 0);
+      }
 
       const isFireman = summary.killerKind === 'fireman';
       const isMachinist = summary.killerKind === 'machinist';

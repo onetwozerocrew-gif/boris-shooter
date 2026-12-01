@@ -52,6 +52,9 @@
       this.pausedByUser = false;
       this.heroStats = this._loadHeroStats();
       this.unlocks = this._loadUnlocks();
+      this.coins = this._loadCoins();
+      this.upgrades = this._loadUpgrades();
+      this.runCoins = 0;
 
       this.input = {
         keys: { up: false, down: false, left: false, right: false },
@@ -94,8 +97,75 @@
       this.ui.updateHighScore(this.highScore);
       this.ui.updateHeroStats(this.heroStats);
       this.ui.updateUnlocks(this.unlocks);
+      this.ui.updateShop(this.coins, this.upgrades);
       this.ui.updateContinueButton(this.loadSavedRun());
       requestAnimationFrame(this._loop.bind(this));
+    }
+
+    _loadCoins() {
+      try {
+        const val = parseInt(localStorage.getItem(NB.CONFIG.COINS_KEY), 10);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (err) {
+        return 0;
+      }
+    }
+
+    _saveCoins() {
+      try {
+        localStorage.setItem(NB.CONFIG.COINS_KEY, String(this.coins));
+      } catch (err) {
+        // Хранилище недоступно (приватный режим) — монеты останутся только на текущую сессию
+      }
+    }
+
+    _loadUpgrades() {
+      const res = {};
+      const heroes = NB.CONFIG.UPGRADES.heroes;
+      try {
+        const raw = localStorage.getItem(NB.CONFIG.UPGRADES_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const keys = Object.keys(heroes);
+        for (let i = 0; i < keys.length; i++) {
+          const lvl = parsed && Number.isFinite(parsed[keys[i]]) ? parsed[keys[i]] : 0;
+          res[keys[i]] = Math.max(0, Math.min(3, Math.floor(lvl)));
+        }
+      } catch (err) {
+        Object.keys(heroes).forEach(function (k) { res[k] = 0; });
+      }
+      return res;
+    }
+
+    _saveUpgrades() {
+      try {
+        localStorage.setItem(NB.CONFIG.UPGRADES_KEY, JSON.stringify(this.upgrades));
+      } catch (err) {
+        // Хранилище недоступно — улучшения действуют до перезагрузки страницы
+      }
+    }
+
+    // Покупка следующего уровня улучшения героя в магазине
+    buyUpgrade(charId) {
+      const upg = NB.CONFIG.UPGRADES.heroes[charId];
+      if (!upg) return false;
+      const lvl = this.upgrades[charId] || 0;
+      if (lvl >= 3) return false;
+      const cost = NB.CONFIG.UPGRADES.costs[lvl];
+      if (this.coins < cost) return false;
+      this.coins -= cost;
+      this.upgrades[charId] = lvl + 1;
+      this._saveCoins();
+      this._saveUpgrades();
+      this.ui.updateShop(this.coins, this.upgrades);
+      return true;
+    }
+
+    _getCoinReward(enemy) {
+      const c = NB.CONFIG.COINS;
+      if (enemy.kind === 'fireman') return c.fireman;
+      if (enemy.kind === 'machinist') return c.machinist;
+      if (enemy.kind === 'zombotkin') return enemy.isBoss ? c.bossZombotkin : c.zombotkin;
+      return enemy.isBoss ? c.bossBoris : c.boris;
     }
 
     _detectTouchDevice() {
@@ -752,8 +822,10 @@
       this.player = new NB.Entities.Player(
         this.selectedCharId,
         this.arena.width / 2,
-        this.arena.height / 2
+        this.arena.height / 2,
+        this.upgrades[this.selectedCharId] || 0
       );
+      this.runCoins = 0;
 
       this.bullets = [];
       this.enemies = [];
@@ -834,6 +906,7 @@
       this.input.mouseDown = false;
       this._resetTouchInput();
       this.ui.updateContinueButton(this.loadSavedRun());
+      this.ui.updateShop(this.coins, this.upgrades);
       this.ui.showMenu();
     }
 
@@ -1097,6 +1170,12 @@
       this.arena.addKnockoutMark(enemy.x, enemy.y, enemy.isBoss);
       NB.sound.playEnemyDown(enemy.isBoss);
 
+      // Монеты за убийство сразу сохраняются (копятся между забегами)
+      const coinReward = this._getCoinReward(enemy);
+      this.coins += coinReward;
+      this.runCoins += coinReward;
+      this._saveCoins();
+
       if (!fromUlt && this.player) {
         const bonus = this.player.cfg.ultimate.chargePerKill * (enemy.isBoss ? 2.5 : 1);
         this.player.addUltCharge(bonus, this);
@@ -1106,8 +1185,9 @@
         this.addShake(16);
         this.hitStopTimer = 0.045;
         this.spawnText(enemy.x, enemy.y - 36, 'БОСС ПОВЕРЖЕН! +' + enemy.scoreValue, '#fde047', 24);
+        this.spawnText(enemy.x, enemy.y - 4, '+' + coinReward + ' 🪙', '#facc15', 22);
       } else {
-        this.spawnText(enemy.x, enemy.y - 24, 'НОКАУТ!', '#fb923c', 18);
+        this.spawnText(enemy.x, enemy.y - 24, 'НОКАУТ! +' + coinReward + '🪙', '#fb923c', 18);
       }
 
       const burstCount = enemy.isBoss ? 26 : 12;
@@ -1148,8 +1228,11 @@
         kills: this.kills,
         isNewRecord: isNewRecord,
         charCfg: this.player.cfg,
-        killerKind: this.lastKillerKind
+        killerKind: this.lastKillerKind,
+        coinsEarned: this.runCoins,
+        coinsTotal: this.coins
       });
+      this.ui.updateShop(this.coins, this.upgrades);
     }
 
     _clampCamera() {

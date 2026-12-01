@@ -24,8 +24,16 @@
 
   // ===== ИГРОК =====
   class Player {
-    constructor(charId, x, y) {
-      const cfg = NB.CONFIG.CHARACTERS[charId] || NB.CONFIG.CHARACTERS.andrey;
+    constructor(charId, x, y, upgradeLevel) {
+      const baseCfg = NB.CONFIG.CHARACTERS[charId] || NB.CONFIG.CHARACTERS.andrey;
+      // Копия конфига с отдельным оружием, чтобы улучшения из магазина не меняли общий баланс
+      const cfg = Object.assign({}, baseCfg, { weapon: Object.assign({}, baseCfg.weapon) });
+      const upg = NB.CONFIG.UPGRADES && NB.CONFIG.UPGRADES.heroes[cfg.id];
+      const lvl = Math.max(0, Math.min(3, upgradeLevel || 0));
+      if (upg && lvl > 0) {
+        cfg.weapon[upg.stat] = upg.levels[lvl - 1];
+      }
+      this.upgradeLevel = lvl;
       this.id = cfg.id;
       this.cfg = cfg;
       this.x = x;

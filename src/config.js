@@ -3,12 +3,35 @@
 
   // Глобальные параметры игры и баланс персонажей
   NB.CONFIG = {
-    VERSION: 'v1.11',
+    VERSION: 'v1.12',
     STORAGE_KEY: 'night_brawl_highscore_v1',
     SAVE_KEY: 'night_brawl_run_save_v1',
     STATS_KEY: 'night_brawl_stats_v1',
     UNLOCK_KEY: 'night_brawl_unlocks_v1',
     SOUND_KEY: 'night_brawl_sound_enabled_v1',
+    COINS_KEY: 'night_brawl_coins_v1',
+    UPGRADES_KEY: 'night_brawl_upgrades_v1',
+
+    // Монеты за убийство врагов (копятся между забегами)
+    COINS: {
+      boris: 1,
+      zombotkin: 2,
+      bossBoris: 15,
+      bossZombotkin: 25,
+      machinist: 40,
+      fireman: 60
+    },
+
+    // Магазин улучшений: по одному улучшению оружия на героя, 3 уровня
+    UPGRADES: {
+      costs: [150, 400, 900],
+      heroes: {
+        andrey: { stat: 'pellets', label: 'Дробин за выстрел', levels: [7, 8, 9], format: 'int' },
+        pasha: { stat: 'magSize', label: 'Патронов в магазине', levels: [34, 36, 38], format: 'int' },
+        lekha: { stat: 'critChance', label: 'Шанс крита', levels: [0.36, 0.38, 0.40], format: 'percent' },
+        tema: { stat: 'fireDelay', label: 'Задержка выстрела', levels: [0.34, 0.32, 0.30], format: 'seconds' }
+      }
+    },
 
     ARENA: {
       width: 2100,

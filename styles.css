@@ -186,6 +186,160 @@ body.paused .mobile-controls {
   box-shadow: 0 4px 0 var(--ink);
 }
 
+.topbar-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.coin-chip {
+  color: #facc15;
+}
+
+/* ===== МАГАЗИН УЛУЧШЕНИЙ ===== */
+.card-portrait-wrap {
+  position: relative;
+}
+
+.card-upg-badge {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(9, 11, 18, 0.85);
+  border: 2px solid var(--ink);
+  color: #facc15;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.shop-card {
+  width: 100%;
+  max-width: 560px;
+  background: linear-gradient(180deg, #1d2642 0%, #121728 100%);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  padding: 22px 24px;
+  box-shadow: 0 10px 0 var(--ink), 0 0 36px rgba(250, 204, 21, 0.25);
+}
+
+.shop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shop-title {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 30px;
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--ink);
+  line-height: 1;
+}
+
+.shop-sub {
+  margin: 8px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(9, 11, 18, 0.55);
+  border: 3px solid var(--ink);
+  border-left: 6px solid var(--accent, var(--gold));
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+
+.shop-portrait {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 2.5px solid var(--ink);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.shop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-name {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.shop-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 2px solid var(--ink);
+  background: #334155;
+}
+
+.shop-pip.on {
+  background: #facc15;
+}
+
+.shop-upg {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.shop-upg b {
+  color: #4ade80;
+}
+
+.shop-buy {
+  min-width: 96px;
+  padding: 9px 12px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.shop-buy:disabled {
+  cursor: default;
+  opacity: 0.75;
+  transform: none;
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.shop-close {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 16px;
+}
+
+.gameover-coins {
+  margin-top: 4px;
+  color: #facc15;
+  font-size: 13px;
+  font-weight: 800;
+}
+
 .menu-content {
   width: 100%;
   max-width: 1180px;
@@ -1432,6 +1586,104 @@ body.touch-mode.in-game .mobile-controls {
   .menu-topbar .record-chip {
     transform: scale(var(--mobile-scale, 1));
     transform-origin: top left;
+  }
+
+  .menu-topbar .topbar-chips {
+    gap: 6px;
+    transform: scale(var(--mobile-scale, 1));
+    transform-origin: top left;
+  }
+
+  .menu-topbar .topbar-chips .record-chip {
+    transform: none;
+  }
+
+  .shop-btn {
+    padding: 8px 14px;
+    font-size: 13px;
+    border-radius: 12px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+
+  .card-upg-badge {
+    left: 2px;
+    bottom: 2px;
+    padding: 0 4px;
+    font-size: 8px;
+    border-width: 1.5px;
+  }
+
+  .shop-card {
+    max-width: 620px;
+    padding: 10px 14px;
+    border-radius: 18px;
+    transform: scale(var(--menu-scale, 1));
+    transform-origin: center center;
+  }
+
+  .shop-title {
+    font-size: 20px;
+  }
+
+  .shop-sub {
+    margin: 3px 0 7px;
+    font-size: 10.5px;
+  }
+
+  .shop-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .shop-row {
+    gap: 7px;
+    padding: 5px 7px;
+    border-width: 2px;
+    border-left-width: 4px;
+    border-radius: 10px;
+  }
+
+  .shop-portrait {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+    border-width: 2px;
+  }
+
+  .shop-name {
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .shop-pip {
+    width: 8px;
+    height: 8px;
+    border-width: 1.5px;
+  }
+
+  .shop-upg {
+    font-size: 9.5px;
+    margin-top: 1px;
+  }
+
+  .shop-buy {
+    min-width: 62px;
+    padding: 5px 7px;
+    font-size: 11px;
+    border-width: 2.5px;
+    border-radius: 10px;
+  }
+
+  .shop-close {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+
+  .gameover-coins {
+    font-size: 11px;
+    margin-top: 2px;
   }
 
   .menu-topbar .topbar-actions {

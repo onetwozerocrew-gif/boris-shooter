@@ -32,6 +32,10 @@
       game.resumeGame();
     };
 
+    ui.onBuyUpgrade = function (charId) {
+      return game.buyUpgrade(charId);
+    };
+
     ui.showMenu();
 
     // Сохраняем ссылку для отладки в консоли при необходимости
