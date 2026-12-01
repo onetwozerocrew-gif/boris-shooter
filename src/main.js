@@ -12,12 +12,24 @@
       game.startGame(charId);
     };
 
+    ui.onContinue = function () {
+      game.continueSavedRun();
+    };
+
     ui.onRetry = function () {
       game.startGame(game.selectedCharId);
     };
 
     ui.onChangeChar = function () {
       game.returnToMenu();
+    };
+
+    ui.onPause = function () {
+      game.togglePause();
+    };
+
+    ui.onResume = function () {
+      game.resumeGame();
     };
 
     ui.showMenu();

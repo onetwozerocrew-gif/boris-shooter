@@ -39,8 +39,13 @@ body.in-game {
   touch-action: none;
 }
 
-body.touch-mode.in-game {
+body.touch-mode.in-game,
+body.paused {
   cursor: default;
+}
+
+body.paused .mobile-controls {
+  display: none !important;
 }
 
 #game-canvas {
@@ -113,6 +118,18 @@ body.touch-mode.in-game {
   text-shadow: 0 2px 0 var(--ink);
 }
 
+.comic-btn.success {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #ffffff;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.comic-btn.dark {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  color: #f8fafc;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
 .comic-btn.small {
   padding: 8px 14px;
   font-size: 13px;
@@ -150,7 +167,8 @@ body.touch-mode.in-game {
   gap: 8px;
 }
 
-.btn-fullscreen {
+.btn-fullscreen,
+.btn-pause {
   padding-left: 11px;
   padding-right: 11px;
   font-size: 15px;
@@ -315,6 +333,27 @@ body.touch-mode.in-game {
   border: 2px solid rgba(250, 204, 21, 0.4);
   border-radius: 999px;
   padding: 2px 10px;
+}
+
+.card-best {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #4ade80;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.continue-btn {
+  padding: 15px 28px;
+  font-size: 18px;
+  border-radius: 16px;
 }
 
 .card-tagline {
@@ -1054,6 +1093,58 @@ body.touch-mode.in-game .mobile-controls {
   background: var(--gold);
 }
 
+/* ===== ЭКРАН ПАУЗЫ ===== */
+.pause-overlay {
+  z-index: 35;
+  background: rgba(4, 7, 18, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.pause-card {
+  width: 100%;
+  max-width: 440px;
+  background: linear-gradient(180deg, #1d2642 0%, #121728 100%);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  padding: 24px 26px;
+  text-align: center;
+  box-shadow: 0 10px 0 var(--ink), 0 0 36px rgba(56, 189, 248, 0.25);
+}
+
+.pause-title {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 34px;
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--ink);
+  line-height: 1;
+}
+
+.pause-sub {
+  margin-top: 7px;
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.pause-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pause-actions .comic-btn {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px;
+}
+
 /* ===== GAME OVER ===== */
 .gameover-card {
   position: relative;
@@ -1317,6 +1408,51 @@ body.touch-mode.in-game .mobile-controls {
     font-size: 17px;
     border-radius: 12px;
     box-shadow: 0 4px 0 var(--ink);
+  }
+
+  .continue-btn {
+    padding: 8px 18px;
+    font-size: 13px;
+    border-radius: 12px;
+    box-shadow: 0 4px 0 var(--ink);
+  }
+
+  .card-best {
+    display: none;
+  }
+
+  .pause-card {
+    max-width: 420px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    transform: scale(var(--menu-scale, 1));
+    transform-origin: center center;
+  }
+
+  .pause-title {
+    font-size: 24px;
+  }
+
+  .pause-sub {
+    font-size: 11.5px;
+    margin: 4px 0 10px;
+  }
+
+  .pause-stats {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .pause-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pause-actions .comic-btn {
+    flex: 1 1 30%;
+    padding: 9px 8px;
+    font-size: 12px;
   }
 
   .controls-strip {

@@ -46,6 +46,8 @@
       this.isTouchDevice = this._detectTouchDevice();
       this.pausedForRotate = false;
       this.pausedForModal = false;
+      this.pausedByUser = false;
+      this.heroStats = this._loadHeroStats();
 
       this.input = {
         keys: { up: false, down: false, left: false, right: false },
@@ -81,6 +83,8 @@
       this._bindTouchControls();
       this.resize();
       this.ui.updateHighScore(this.highScore);
+      this.ui.updateHeroStats(this.heroStats);
+      this.ui.updateContinueButton(this.loadSavedRun());
       requestAnimationFrame(this._loop.bind(this));
     }
 
@@ -151,6 +155,117 @@
       }
     }
 
+    _loadHeroStats() {
+      try {
+        const raw = localStorage.getItem(NB.CONFIG.STATS_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    _updateAndSaveHeroStats() {
+      if (!this.player) return;
+      const id = this.player.id;
+      const cur = this.heroStats[id] || { score: 0, wave: 0 };
+      let changed = false;
+      if (this.score > cur.score) {
+        cur.score = this.score;
+        changed = true;
+      }
+      if (this.wave > cur.wave) {
+        cur.wave = this.wave;
+        changed = true;
+      }
+      if (changed) {
+        this.heroStats[id] = cur;
+        try {
+          localStorage.setItem(NB.CONFIG.STATS_KEY, JSON.stringify(this.heroStats));
+        } catch (err) {}
+        this.ui.updateHeroStats(this.heroStats);
+      }
+      if (this.score > this.highScore) {
+        this.highScore = this.score;
+        this.runBrokeRecord = true;
+        this._saveHighScore(this.highScore);
+        this.ui.updateHighScore(this.highScore);
+      }
+    }
+
+    loadSavedRun() {
+      try {
+        const raw = localStorage.getItem(NB.CONFIG.SAVE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || !NB.CONFIG.CHARACTERS[data.charId] || !Number.isFinite(data.wave) || data.wave < 1 || data.hp <= 0) {
+          return null;
+        }
+        return data;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    saveCurrentRun() {
+      if (this.state !== 'playing' || !this.player || this.player.hp <= 0) return;
+      const payload = {
+        v: 1,
+        charId: this.player.id,
+        wave: Math.max(1, this.wave),
+        bossEncounter: this.bossEncounter,
+        score: this.score,
+        kills: this.kills,
+        hp: Math.max(1, Math.ceil(this.player.hp)),
+        ultCharge: Math.round(this.player.ultCharge),
+        brokeRecord: Boolean(this.runBrokeRecord),
+        savedAt: Date.now()
+      };
+      try {
+        localStorage.setItem(NB.CONFIG.SAVE_KEY, JSON.stringify(payload));
+      } catch (err) {}
+      this._updateAndSaveHeroStats();
+    }
+
+    clearSavedRun() {
+      try {
+        localStorage.removeItem(NB.CONFIG.SAVE_KEY);
+      } catch (err) {}
+      this.ui.updateContinueButton(null);
+    }
+
+    pauseGame(isAuto) {
+      if (this.state !== 'playing' || !this.player || this.pausedByUser) return;
+      this.pausedByUser = true;
+      this.input.keys.up = false;
+      this.input.keys.down = false;
+      this.input.keys.left = false;
+      this.input.keys.right = false;
+      this.input.mouseDown = false;
+      this._resetTouchInput();
+      this.saveCurrentRun();
+      this.ui.showPause({
+        wave: this.wave,
+        score: this.score,
+        kills: this.kills,
+        auto: Boolean(isAuto)
+      });
+    }
+
+    resumeGame() {
+      if (this.state !== 'playing' || !this.pausedByUser) return;
+      this.pausedByUser = false;
+      this._lastFrame = 0;
+      this.ui.hidePause();
+    }
+
+    togglePause() {
+      if (this.state !== 'playing') return;
+      if (this.pausedByUser) this.resumeGame();
+      else this.pauseGame(false);
+    }
+
     _bindEvents() {
       const self = this;
 
@@ -184,12 +299,19 @@
 
       window.addEventListener('keydown', function (e) {
         const code = e.code;
+
+        if ((code === 'Escape' || code === 'KeyP') && self.state === 'playing') {
+          e.preventDefault();
+          self.togglePause();
+          return;
+        }
+
         if (code === 'KeyW' || code === 'ArrowUp') self.input.keys.up = true;
         if (code === 'KeyS' || code === 'ArrowDown') self.input.keys.down = true;
         if (code === 'KeyA' || code === 'ArrowLeft') self.input.keys.left = true;
         if (code === 'KeyD' || code === 'ArrowRight') self.input.keys.right = true;
 
-        if (self.state !== 'playing' || !self.player || self.pausedForRotate) return;
+        if (self.state !== 'playing' || !self.player || self.pausedForRotate || self.pausedByUser || self.pausedForModal) return;
 
         if (code === 'KeyR') {
           self.player.startReload();
@@ -211,6 +333,19 @@
         if (code === 'KeyD' || code === 'ArrowRight') self.input.keys.right = false;
       });
 
+      // Авто-пауза и сохранение прогресса при сворачивании браузера / смене вкладки / потере фокуса
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && self.state === 'playing') {
+          self.pauseGame(true);
+        }
+      });
+
+      window.addEventListener('pagehide', function () {
+        if (self.state === 'playing') {
+          self.saveCurrentRun();
+        }
+      });
+
       window.addEventListener('blur', function () {
         self.input.keys.up = false;
         self.input.keys.down = false;
@@ -218,6 +353,9 @@
         self.input.keys.right = false;
         self.input.mouseDown = false;
         self._resetTouchInput();
+        if (self.state === 'playing') {
+          self.pauseGame(true);
+        }
       });
 
       this.canvas.addEventListener('pointermove', function (e) {
@@ -233,7 +371,7 @@
         if (e.pointerType !== 'mouse') return;
         self.input.useTouch = false;
         NB.sound.init();
-        if (self.state !== 'playing' || self.pausedForRotate || !self.player) return;
+        if (self.state !== 'playing' || self.pausedForRotate || self.pausedByUser || self.pausedForModal || !self.player) return;
         if (e.button === 0) {
           self.input.mouseDown = true;
         } else if (e.button === 2) {
@@ -277,9 +415,9 @@
 
       let lastTouchEnd = 0;
       document.addEventListener('touchend', function (e) {
-        if (self.state !== 'playing') return;
+        if (self.state !== 'playing' || self.pausedByUser) return;
         const now = Date.now();
-        if (now - lastTouchEnd <= 320 && !e.target.closest('.btn-sound, .btn-fullscreen, .ios-fs-modal')) {
+        if (now - lastTouchEnd <= 320 && !e.target.closest('.btn-sound, .btn-fullscreen, .btn-pause, .ios-fs-modal, .pause-overlay')) {
           e.preventDefault();
         }
         lastTouchEnd = now;
@@ -288,10 +426,10 @@
       [this.canvas, mobileLayer].forEach(function (el) {
         if (!el) return;
         el.addEventListener('touchstart', function (e) {
-          if (self.state === 'playing' && !self.pausedForModal) e.preventDefault();
+          if (self.state === 'playing' && !self.pausedForModal && !self.pausedByUser) e.preventDefault();
         }, { passive: false });
         el.addEventListener('touchmove', function (e) {
-          if (self.state === 'playing' && !self.pausedForModal) e.preventDefault();
+          if (self.state === 'playing' && !self.pausedForModal && !self.pausedByUser) e.preventDefault();
         }, { passive: false });
       });
 
@@ -488,10 +626,12 @@
       this._checkOrientation();
     }
 
-    startGame(charId) {
+    startGame(charId, savedRun) {
       NB.sound.init();
-      this.selectedCharId = charId || this.selectedCharId;
+      this.selectedCharId = (savedRun && savedRun.charId) || charId || this.selectedCharId;
       this.arena.resetDecals();
+      this.pausedByUser = false;
+      this.pausedForModal = false;
 
       // Автоматический вход в полный экран и фиксация горизонтальной ориентации на поддерживаемых смартфонах (Android)
       if (this.isTouchDevice) {
@@ -530,10 +670,28 @@
       this.puddles = [];
       this.lastKillerKind = 'boris';
 
-      this.score = 0;
-      this.kills = 0;
-      this.wave = 0;
-      this.bossEncounter = 0;
+      if (savedRun) {
+        this.score = savedRun.score || 0;
+        this.kills = savedRun.kills || 0;
+        this.wave = Math.max(0, (savedRun.wave || 1) - 1);
+        this.bossEncounter = Math.max(0, savedRun.bossEncounter || 0);
+        this.runBrokeRecord = Boolean(savedRun.brokeRecord);
+        // Если восстанавливаем боссовую волну, счётчик встреч с боссом уменьшим на 1 перед _startNextWave
+        if (savedRun.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0 && this.bossEncounter > 0) {
+          this.bossEncounter -= 1;
+        }
+        this.player.hp = Math.max(1, Math.min(this.player.maxHp, savedRun.hp || this.player.maxHp));
+        this.player.ultCharge = Math.max(0, Math.min(this.player.ultMax, savedRun.ultCharge || 0));
+        this.player.ultReadyNotified = this.player.ultCharge >= this.player.ultMax;
+        this.ui.selectCharacter(this.selectedCharId);
+      } else {
+        this.score = 0;
+        this.kills = 0;
+        this.wave = 0;
+        this.bossEncounter = 0;
+        this.runBrokeRecord = false;
+      }
+
       this.damageFlash = 0;
       this.hitStopTimer = 0;
       this.camera.shake = 0;
@@ -548,14 +706,29 @@
       this._clampCamera();
 
       this.state = 'playing';
+      this._lastFrame = 0;
       this.ui.showGame(this.player.cfg);
       this._startNextWave();
     }
 
+    continueSavedRun() {
+      const saved = this.loadSavedRun();
+      if (saved) {
+        this.startGame(saved.charId, saved);
+      } else {
+        this.startGame(this.selectedCharId);
+      }
+    }
+
     returnToMenu() {
+      if (this.state === 'playing' && this.player && this.player.hp > 0) {
+        this.saveCurrentRun();
+      }
       this.state = 'menu';
+      this.pausedByUser = false;
       this.input.mouseDown = false;
       this._resetTouchInput();
+      this.ui.updateContinueButton(this.loadSavedRun());
       this.ui.showMenu();
     }
 
@@ -564,6 +737,9 @@
       const isBossWave = this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
       this.enemiesToSpawn = 5 + this.wave * 3;
       this.spawnTimer = 0.45;
+
+      // Автосохранение в начале каждой волны
+      this.saveCurrentRun();
 
       if (isBossWave) {
         this.bossEncounter += 1;
@@ -776,16 +952,16 @@
 
     _triggerGameOver() {
       this.state = 'gameover';
+      this.pausedByUser = false;
       this.input.mouseDown = false;
       this._resetTouchInput();
       NB.sound.playGameOver();
 
-      let isNewRecord = false;
-      if (this.score > this.highScore) {
-        this.highScore = this.score;
-        this._saveHighScore(this.highScore);
-        isNewRecord = true;
-      }
+      // Забег окончен — очищаем автосейв волны и обновляем статистику героя
+      this._updateAndSaveHeroStats();
+      this.clearSavedRun();
+
+      const isNewRecord = Boolean(this.runBrokeRecord && this.score > 0);
 
       this.ui.showGameOver({
         score: this.score,
@@ -819,7 +995,7 @@
     _update(dt) {
       this.time += dt;
 
-      if (this.state !== 'playing' || !this.player || this.pausedForRotate || this.pausedForModal) return;
+      if (this.state !== 'playing' || !this.player || this.pausedForRotate || this.pausedForModal || this.pausedByUser) return;
 
       if (this.hitStopTimer > 0) {
         this.hitStopTimer -= dt;
@@ -1146,8 +1322,8 @@
         ctx.fillRect(0, 0, W, H);
       }
 
-      // 10. Прицел у курсора мыши (на тач-устройствах скрыт)
-      if (this.state === 'playing' && !this.input.useTouch) {
+      // 10. Прицел у курсора мыши (на тач-устройствах и на паузе скрыт)
+      if (this.state === 'playing' && !this.input.useTouch && !this.pausedByUser) {
         this._drawCrosshair(ctx);
       }
     }

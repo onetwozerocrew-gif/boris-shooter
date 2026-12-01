@@ -6,17 +6,32 @@
     constructor() {
       this.selectedCharId = 'andrey';
       this.onStart = null;
+      this.onContinue = null;
       this.onRetry = null;
       this.onChangeChar = null;
+      this.onPause = null;
+      this.onResume = null;
       this._bannerTimer = null;
+      this._heroStats = {};
 
       this.el = {
         menuScreen: document.getElementById('menu-screen'),
         hud: document.getElementById('hud'),
+        pauseScreen: document.getElementById('pause-screen'),
         gameOverScreen: document.getElementById('gameover-screen'),
         charCards: document.getElementById('character-cards'),
         btnPlay: document.getElementById('btn-play'),
+        btnContinue: document.getElementById('btn-continue'),
         menuHighScore: document.getElementById('menu-highscore'),
+
+        btnPause: document.getElementById('btn-pause'),
+        pauseSub: document.getElementById('pause-sub'),
+        pauseWave: document.getElementById('pause-wave'),
+        pauseScore: document.getElementById('pause-score'),
+        pauseKills: document.getElementById('pause-kills'),
+        btnResume: document.getElementById('btn-resume'),
+        btnPauseRestart: document.getElementById('btn-pause-restart'),
+        btnPauseMenu: document.getElementById('btn-pause-menu'),
 
         hudAvatar: document.getElementById('hud-avatar'),
         hudName: document.getElementById('hud-name'),
@@ -93,6 +108,11 @@
         card.style.setProperty('--accent', cfg.accent);
         card.style.setProperty('--secondary', cfg.secondary);
 
+        const best = this._heroStats && this._heroStats[cfg.id];
+        const bestHtml = best && best.score > 0
+          ? '<div class="card-best">🏆 Лучший: ' + best.score + ' (В' + best.wave + ')</div>'
+          : '';
+
         card.innerHTML =
           '<div class="card-role">' + cfg.role + '</div>' +
           '<div class="card-portrait-wrap">' +
@@ -101,6 +121,7 @@
           '<h2 class="card-name">' + cfg.name + '</h2>' +
           '<div class="card-weapon">' + cfg.weaponName + '</div>' +
           '<div class="card-ult">' + cfg.ultimate.icon + ' Супер: ' + cfg.ultimate.name + '</div>' +
+          bestHtml +
           '<p class="card-tagline">' + cfg.tagline + '</p>' +
           '<div class="card-stats">' +
             this._statRow('Здоровье', cfg.stats.hp, '#22c55e') +
@@ -147,6 +168,46 @@
         NB.sound.playClick();
         if (self.onStart) self.onStart(self.selectedCharId);
       });
+
+      if (this.el.btnContinue) {
+        this.el.btnContinue.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          if (self.onContinue) self.onContinue();
+        });
+      }
+
+      if (this.el.btnPause) {
+        this.el.btnPause.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          if (self.onPause) self.onPause();
+        });
+      }
+
+      if (this.el.btnResume) {
+        this.el.btnResume.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          if (self.onResume) self.onResume();
+        });
+      }
+
+      if (this.el.btnPauseRestart) {
+        this.el.btnPauseRestart.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          if (self.onRetry) self.onRetry();
+        });
+      }
+
+      if (this.el.btnPauseMenu) {
+        this.el.btnPauseMenu.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          if (self.onChangeChar) self.onChangeChar();
+        });
+      }
 
       this.el.btnRetry.addEventListener('click', function () {
         NB.sound.init();
@@ -250,6 +311,40 @@
       }
     }
 
+    updateHeroStats(statsByChar) {
+      this._heroStats = statsByChar || {};
+      this._renderCharacterCards();
+    }
+
+    updateContinueButton(savedRun) {
+      if (!this.el.btnContinue) return;
+      if (savedRun && NB.CONFIG.CHARACTERS[savedRun.charId]) {
+        const charName = NB.CONFIG.CHARACTERS[savedRun.charId].name;
+        this.el.btnContinue.textContent = '▶ ПРОДОЛЖИТЬ (' + charName + ' · В' + savedRun.wave + ')';
+        this.el.btnContinue.classList.remove('hidden');
+      } else {
+        this.el.btnContinue.classList.add('hidden');
+      }
+    }
+
+    showPause(info) {
+      document.body.classList.add('paused');
+      if (this.el.pauseScreen) this.el.pauseScreen.classList.remove('hidden');
+      if (this.el.pauseWave) this.el.pauseWave.textContent = String(info.wave);
+      if (this.el.pauseScore) this.el.pauseScore.textContent = String(info.score);
+      if (this.el.pauseKills) this.el.pauseKills.textContent = String(info.kills);
+      if (this.el.pauseSub) {
+        this.el.pauseSub.textContent = info.auto
+          ? 'Авто-пауза (окно было свёрнуто) · Прогресс сохранён'
+          : 'Прогресс волны сохранён автоматически';
+      }
+    }
+
+    hidePause() {
+      document.body.classList.remove('paused');
+      if (this.el.pauseScreen) this.el.pauseScreen.classList.add('hidden');
+    }
+
     setRotateOverlay(visible) {
       if (this.el.rotateOverlay) {
         this.el.rotateOverlay.classList.toggle('hidden', !visible);
@@ -257,16 +352,19 @@
     }
 
     showMenu() {
-      document.body.classList.remove('in-game');
+      document.body.classList.remove('in-game', 'paused');
       this.el.menuScreen.classList.remove('hidden');
       this.el.hud.classList.add('hidden');
+      if (this.el.pauseScreen) this.el.pauseScreen.classList.add('hidden');
       this.el.gameOverScreen.classList.add('hidden');
       this.el.bossBar.classList.add('hidden');
     }
 
     showGame(charCfg) {
       document.body.classList.add('in-game');
+      document.body.classList.remove('paused');
       this.el.menuScreen.classList.add('hidden');
+      if (this.el.pauseScreen) this.el.pauseScreen.classList.add('hidden');
       this.el.gameOverScreen.classList.add('hidden');
       this.el.hud.classList.remove('hidden');
 

@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Ночной замес — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -48,6 +48,7 @@
       <div id="character-cards" class="character-cards"></div>
 
       <div class="menu-actions">
+        <button id="btn-continue" type="button" class="comic-btn success continue-btn hidden">▶ ПРОДОЛЖИТЬ</button>
         <button id="btn-play" type="button" class="comic-btn primary play-btn">В БОЙ!</button>
       </div>
 
@@ -57,7 +58,8 @@
         <span><b>ЛКМ</b> — стрельба</span>
         <span><b>ПКМ</b> — супер-сила</span>
         <span><b>R</b> — перезарядка</span>
-        <span><b>Пробел / Shift</b> — рывок</span>
+        <span><b>Пробел</b> — рывок</span>
+        <span><b>Esc / P</b> — пауза</span>
       </div>
 
       <div class="controls-strip mobile-controls-hint">
@@ -97,6 +99,7 @@
           <span class="pill-label">СЧЁТ</span>
           <span id="score-num" class="pill-value">0</span>
         </div>
+        <button id="btn-pause" type="button" class="comic-btn small btn-pause" title="Пауза [Esc / P]" aria-label="Пауза">⏸</button>
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
         <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
       </div>
@@ -177,6 +180,35 @@
     </div>
   </section>
 
+  <!-- ЭКРАН ПАУЗЫ -->
+  <section id="pause-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div class="pause-card">
+      <h2 class="pause-title">⏸ ПАУЗА</h2>
+      <p id="pause-sub" class="pause-sub">Прогресс волны сохранён автоматически</p>
+
+      <div class="pause-stats">
+        <div class="go-stat">
+          <span class="go-stat-label">ВОЛНА</span>
+          <span id="pause-wave" class="go-stat-val">1</span>
+        </div>
+        <div class="go-stat">
+          <span class="go-stat-label">СЧЁТ</span>
+          <span id="pause-score" class="go-stat-val accent">0</span>
+        </div>
+        <div class="go-stat">
+          <span class="go-stat-label">ПОВЕРЖЕНО</span>
+          <span id="pause-kills" class="go-stat-val gold">0</span>
+        </div>
+      </div>
+
+      <div class="pause-actions">
+        <button id="btn-resume" type="button" class="comic-btn primary">ПРОДОЛЖИТЬ</button>
+        <button id="btn-pause-restart" type="button" class="comic-btn secondary">ЗАНОВО</button>
+        <button id="btn-pause-menu" type="button" class="comic-btn dark">СМЕНИТЬ ПЕРСОНАЖА</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ЭКРАН ПОРАЖЕНИЯ (GAME OVER) -->
   <section id="gameover-screen" class="overlay-screen hidden">
     <div class="gameover-card">
@@ -232,14 +264,14 @@
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js"></script>
-  <script src="src/audio.js"></script>
-  <script src="src/sprites.js"></script>
-  <script src="src/arena.js"></script>
-  <script src="src/lighting.js"></script>
-  <script src="src/entities.js"></script>
-  <script src="src/game.js"></script>
-  <script src="src/ui.js"></script>
-  <script src="src/main.js"></script>
+  <script src="src/config.js?v=6"></script>
+  <script src="src/audio.js?v=6"></script>
+  <script src="src/sprites.js?v=6"></script>
+  <script src="src/arena.js?v=6"></script>
+  <script src="src/lighting.js?v=6"></script>
+  <script src="src/entities.js?v=6"></script>
+  <script src="src/game.js?v=6"></script>
+  <script src="src/ui.js?v=6"></script>
+  <script src="src/main.js?v=6"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@
   // Глобальные параметры игры и баланс персонажей
   NB.CONFIG = {
     STORAGE_KEY: 'night_brawl_highscore_v1',
+    SAVE_KEY: 'night_brawl_run_save_v1',
+    STATS_KEY: 'night_brawl_stats_v1',
     SOUND_KEY: 'night_brawl_sound_enabled_v1',
 
     ARENA: {
