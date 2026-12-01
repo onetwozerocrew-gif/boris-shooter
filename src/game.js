@@ -774,7 +774,9 @@
         this.bossEncounter = Math.max(0, savedRun.bossEncounter || 0);
         this.runBrokeRecord = Boolean(savedRun.brokeRecord);
         // Если восстанавливаем боссовую волну, счётчик встреч с боссом уменьшим на 1 перед _startNextWave
-        if (savedRun.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0 && this.bossEncounter > 0) {
+        const isSavedBossWave = savedRun.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0 ||
+          savedRun.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
+        if (isSavedBossWave && this.bossEncounter > 0) {
           this.bossEncounter -= 1;
         }
         this.player.applyWaveScaling(savedRun.wave, false);
@@ -831,11 +833,16 @@
     }
 
     _getWaveEnemyCount(wave) {
-      // Волны 1–3 — только Борисы (динамичный темп до Босса-Бориса); с 4-й волны подключаются Зомботькины
+      // Волны 1–3 — только Борисы (динамичный темп до Босса-Бориса); с 4-й волны подключаются Желчеплюи
       if (wave === 1) return 7;
       if (wave === 2) return 11;
       if (wave === 3) return 14;
-      return 12 + (wave - 3) * 3;
+      const baseCount = 12 + (wave - 3) * 3;
+      // На волне Машиниста (8, 16, 24...) сильно снижаем число обычных врагов ради дуэли с боссом
+      if (wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0) {
+        return Math.max(8, Math.round(baseCount * 0.38));
+      }
+      return baseCount;
     }
 
     _startNextWave() {
@@ -861,26 +868,33 @@
         this._saveUnlocks();
       }
 
-      const isBossWave = this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
+      const isMachinistWave = this.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0;
+      const isBossWave = isMachinistWave || (this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0);
       this.enemiesToSpawn = this._getWaveEnemyCount(this.wave);
-      this.spawnTimer = 0.45;
+      this.spawnTimer = isMachinistWave ? 1.8 : 0.45;
 
       // Автосохранение в начале каждой волны
       this.saveCurrentRun();
 
       if (isBossWave) {
         this.bossEncounter += 1;
-        // 3-я, 9-я, 15-я — Босс-Борис; 6-я, 12-я, 18-я — Босс-Желчеплюй!
-        const isZombotkinBoss = this.wave % 6 === 0;
-        const bossKind = isZombotkinBoss ? 'zombotkin' : 'boris';
+        // 8, 16, 24 — Босс-Машинист; 6, 12, 18 — Босс-Желчеплюй; 3, 9, 15 — Босс-Борис
+        let bossKind = 'boris';
+        let bannerText = '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!';
+        if (isMachinistWave) {
+          bossKind = 'machinist';
+          bannerText = '🚂 ВОЛНА ' + this.wave + ' — БОСС-МАШИНИСТ!';
+        } else if (this.wave % 6 === 0) {
+          bossKind = 'zombotkin';
+          bannerText = '☣ ВОЛНА ' + this.wave + ' — БОСС-ЖЕЛЧЕПЛЮЙ!';
+        }
         this._spawnEnemy(true, bossKind);
-        NB.sound.playBossWarning();
-        this.ui.showBanner(
-          isZombotkinBoss
-            ? '☣ ВОЛНА ' + this.wave + ' — БОСС-ЖЕЛЧЕПЛЮЙ!'
-            : '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!',
-          true
-        );
+        if (isMachinistWave) {
+          NB.sound.playTrainHorn();
+        } else {
+          NB.sound.playBossWarning();
+        }
+        this.ui.showBanner(bannerText, true);
       } else if (completedWave !== NB.CONFIG.CHARACTERS.tema.unlockWave) {
         NB.sound.playWaveStart();
         this.ui.showBanner(
@@ -1190,14 +1204,23 @@
         this.camera.shakeY = 0;
       }
 
-      // Спавн Борисов текущей волны
+      // Спавн врагов текущей волны (во время боя с Машинистом спавн сильно замедлен и ограничен)
+      let hasMachinistBoss = false;
+      for (let i = 0; i < this.enemies.length; i++) {
+        if (this.enemies[i].kind === 'machinist' && !this.enemies[i].dead) {
+          hasMachinistBoss = true;
+          break;
+        }
+      }
+
       if (this.enemiesToSpawn > 0) {
         this.spawnTimer -= dt;
-        const maxAlive = Math.min(26, 8 + this.wave * 2);
+        const maxAlive = hasMachinistBoss ? 5 : Math.min(26, 8 + this.wave * 2);
         if (this.spawnTimer <= 0 && this.enemies.length < maxAlive) {
           this._spawnEnemy(false);
           this.enemiesToSpawn -= 1;
-          this.spawnTimer = Math.max(0.32, 1.35 - this.wave * 0.08);
+          const baseDelay = Math.max(0.32, 1.35 - this.wave * 0.08);
+          this.spawnTimer = hasMachinistBoss ? Math.max(2.0, baseDelay * 2.6) : baseDelay;
         }
       } else if (this.enemies.length === 0) {
         this.wavePauseTimer += dt;
@@ -1243,10 +1266,11 @@
         e.update(dt, this.player, this.arena, this);
       }
 
-      // Не даём врагам залезать внутрь модельки игрока (кроме момента рывка dash)
+      // Не даём врагам залезать внутрь модельки игрока (кроме момента рывка dash и тарана поездом)
       if (this.player.dashTimer <= 0) {
         for (let i = 0; i < this.enemies.length; i++) {
           const e = this.enemies[i];
+          if (e.kind === 'machinist' && e.state === 'train_charge') continue;
           const dx = e.x - this.player.x;
           const dy = e.y - this.player.y;
           const dist = Math.hypot(dx, dy);
@@ -1269,18 +1293,28 @@
         for (let j = i + 1; j < this.enemies.length; j++) {
           const a = this.enemies[i];
           const b = this.enemies[j];
+          const aTrain = a.kind === 'machinist' && a.state === 'train_charge';
+          const bTrain = b.kind === 'machinist' && b.state === 'train_charge';
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dist = Math.hypot(dx, dy);
           const minD = a.radius + b.radius;
           if (dist < minD && dist > 0.01) {
-            const push = (minD - dist) * 0.5;
             const nx = dx / dist;
             const ny = dy / dist;
-            a.x -= nx * push;
-            a.y -= ny * push;
-            b.x += nx * push;
-            b.y += ny * push;
+            if (aTrain && !bTrain) {
+              b.x += nx * (minD - dist);
+              b.y += ny * (minD - dist);
+            } else if (bTrain && !aTrain) {
+              a.x -= nx * (minD - dist);
+              a.y -= ny * (minD - dist);
+            } else {
+              const push = (minD - dist) * 0.5;
+              a.x -= nx * push;
+              a.y -= ny * push;
+              b.x += nx * push;
+              b.y += ny * push;
+            }
           }
         }
       }
@@ -1404,15 +1438,22 @@
         NB.Sprites.drawScreamWave(ctx, this.screamWaves[i]);
       }
 
-      // 3. Враги: Борисы и Зомботькины (скрыты за пределами света)
+      // 3. Враги: Борисы, Желчеплюи и Машинист (скрыты за пределами света; поезд Машиниста рисуем поверх препятствий)
+      const chargingTrains = [];
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         const vis = this.lighting.getVisibility(e.x, e.y, this.player, this.arena.lamps, this.time, lightExtras);
+        if (e.kind === 'machinist' && e.state === 'train_charge') {
+          chargingTrains.push({ enemy: e, vis: vis });
+          continue;
+        }
         if (vis > 0.05 || e.isBoss) {
           ctx.save();
           ctx.translate(e.x, e.y);
           ctx.rotate(e.angle);
-          if (e.kind === 'zombotkin') {
+          if (e.kind === 'machinist') {
+            NB.Sprites.drawMachinist(ctx, e, vis, this.time);
+          } else if (e.kind === 'zombotkin') {
             NB.Sprites.drawZombotkin(ctx, e, vis);
           } else {
             NB.Sprites.drawBoris(ctx, e, vis);
@@ -1435,6 +1476,16 @@
 
       // 5. Препятствия (машины, ящики, столбы)
       this.arena.drawObstacles(ctx);
+
+      // 5.2. Несущийся поезд Машиниста поверх препятствий
+      for (let i = 0; i < chargingTrains.length; i++) {
+        const item = chargingTrains[i];
+        ctx.save();
+        ctx.translate(item.enemy.x, item.enemy.y);
+        ctx.rotate(item.enemy.angle);
+        NB.Sprites.drawMachinist(ctx, item.enemy, item.vis, this.time);
+        ctx.restore();
+      }
 
       // 5.5. Пирожки Андрея, жёлтые плевки и три BMW E60 братвы Лёхи
       for (let i = 0; i < this.pies.length; i++) {

@@ -460,14 +460,19 @@
       this.el.goKills.textContent = String(summary.kills);
       this.el.goRecordBadge.classList.toggle('hidden', !summary.isNewRecord);
 
+      const isMachinist = summary.killerKind === 'machinist';
       const isZombotkin = summary.killerKind === 'zombotkin';
       if (this.el.goBorisAvatar) {
-        this.el.goBorisAvatar.src = isZombotkin ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait;
+        this.el.goBorisAvatar.src = isMachinist
+          ? NB.CONFIG.MACHINIST.portrait
+          : (isZombotkin ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait);
       }
       if (this.el.goSub) {
-        this.el.goSub.textContent = isZombotkin
-          ? 'Желчеплюй растворил тебя в кислоте'
-          : 'Боксёр Борис отправил тебя в нокаут';
+        this.el.goSub.textContent = isMachinist
+          ? 'Машинист переехал тебя на своём поезде'
+          : (isZombotkin
+            ? 'Желчеплюй растворил тебя в кислоте'
+            : 'Боксёр Борис отправил тебя в нокаут');
       }
       this.updateHighScore(summary.highScore);
     }
@@ -582,16 +587,22 @@
         this._lastBuffsHtml = buffsHtml;
       }
 
-      // Полоска Босса (Босс-Борис или Босс-Зомботькин)
+      // Полоска Босса (Босс-Борис, Босс-Желчеплюй или Босс-Машинист)
       if (activeBoss) {
+        const isMachinistBoss = activeBoss.kind === 'machinist';
         const isZBoss = activeBoss.kind === 'zombotkin';
         this.el.bossBar.classList.remove('hidden');
         this.el.bossBar.classList.toggle('zombotkin', isZBoss);
+        this.el.bossBar.classList.toggle('machinist', isMachinistBoss);
         if (this.el.bossTitle) {
-          this.el.bossTitle.textContent = isZBoss ? '☣ БОСС-ЖЕЛЧЕПЛЮЙ' : '🥊 БОСС-БОРИС';
+          this.el.bossTitle.textContent = isMachinistBoss
+            ? '🚂 БОСС-МАШИНИСТ'
+            : (isZBoss ? '☣ БОСС-ЖЕЛЧЕПЛЮЙ' : '🥊 БОСС-БОРИС');
         }
         if (this.el.bossAvatar) {
-          const targetSrc = isZBoss ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait;
+          const targetSrc = isMachinistBoss
+            ? NB.CONFIG.MACHINIST.portrait
+            : (isZBoss ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait);
           if (this._lastBossAvatar !== targetSrc) {
             this.el.bossAvatar.src = targetSrc;
             this._lastBossAvatar = targetSrc;

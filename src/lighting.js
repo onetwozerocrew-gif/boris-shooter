@@ -204,13 +204,21 @@
         if (!e.isBoss) continue;
         const bx = (e.x - camera.x) * z;
         const by = (e.y - camera.y) * z;
-        const bGrad = ctx.createRadialGradient(bx, by, 10 * z, bx, by, bossR);
-        bGrad.addColorStop(0, 'rgba(0,0,0,0.85)');
+        const rad = e.kind === 'machinist' && e.state === 'train_charge' ? 165 * z : bossR;
+        const bGrad = ctx.createRadialGradient(bx, by, 10 * z, bx, by, rad);
+        bGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
         bGrad.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = bGrad;
         ctx.beginPath();
-        ctx.arc(bx, by, bossR, 0, Math.PI * 2);
+        ctx.arc(bx, by, rad, 0, Math.PI * 2);
         ctx.fill();
+
+        // Мощный прожектор паровоза Машиниста во время заезда!
+        if (e.kind === 'machinist' && e.state === 'train_charge') {
+          const hx = (e.x + Math.cos(e.angle) * 56 - camera.x) * z;
+          const hy = (e.y + Math.sin(e.angle) * 56 - camera.y) * z;
+          this._cutCone(ctx, hx, hy, e.angle, 430 * z, 0.34, 0.96, z);
+        }
       }
 
       // 6. Фары BMW E60, сияние пирожков и звуковых волн
@@ -354,7 +362,7 @@
         mainCtx.fill();
       }
 
-      // Зловещее свечение Босса поверх темноты (красное у Бориса, ядовито-жёлтое у Зомботькина)
+      // Зловещее свечение Босса поверх темноты (красное у Бориса, жёлтое у Желчеплюя, оранжевое у Машиниста)
       const bossGlowR = 112 * z;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
@@ -363,7 +371,10 @@
         const by = (e.y - camera.y) * z;
         const pulse = 0.28 + Math.sin(time * 7) * 0.1;
         const rGrad = mainCtx.createRadialGradient(bx, by, 8 * z, bx, by, bossGlowR);
-        if (e.kind === 'zombotkin') {
+        if (e.kind === 'machinist') {
+          rGrad.addColorStop(0, 'rgba(249, 115, 22, ' + (pulse * 1.15) + ')');
+          rGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        } else if (e.kind === 'zombotkin') {
           rGrad.addColorStop(0, 'rgba(250, 204, 21, ' + (pulse * 1.1) + ')');
           rGrad.addColorStop(1, 'rgba(163, 230, 53, 0)');
         } else {
@@ -374,6 +385,23 @@
         mainCtx.beginPath();
         mainCtx.arc(bx, by, bossGlowR, 0, Math.PI * 2);
         mainCtx.fill();
+
+        // Тёплый луч прожектора поезда поверх темноты
+        if (e.kind === 'machinist' && e.state === 'train_charge') {
+          const hx = (e.x + Math.cos(e.angle) * 56 - camera.x) * z;
+          const hy = (e.y + Math.sin(e.angle) * 56 - camera.y) * z;
+          const headLen = 420 * z;
+          const tGrad = mainCtx.createRadialGradient(hx, hy, 8 * z, hx, hy, headLen);
+          tGrad.addColorStop(0, 'rgba(254, 240, 138, 0.48)');
+          tGrad.addColorStop(0.55, 'rgba(249, 115, 22, 0.18)');
+          tGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          mainCtx.fillStyle = tGrad;
+          mainCtx.beginPath();
+          mainCtx.moveTo(hx, hy);
+          mainCtx.arc(hx, hy, headLen, e.angle - 0.34, e.angle + 0.34);
+          mainCtx.closePath();
+          mainCtx.fill();
+        }
       }
 
       // Светящиеся жёлтые плевки Зомботькина поверх темноты

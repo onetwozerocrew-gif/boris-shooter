@@ -317,6 +317,23 @@
       this._playTone('triangle', 659, 784, 0.12, 0.18, 0.11);
       this._playTone('triangle', 784, 1046, 0.24, 0.2, 0.22);
     }
+
+    playDrink() {
+      if (!this._canPlay()) return;
+      // Весёлое бульк-бульк из бутылки перед запуском поезда
+      this._playTone('sine', 240, 420, 0.11, 0.15, 0);
+      this._playTone('sine', 260, 480, 0.11, 0.15, 0.14);
+      this._playTone('sine', 290, 540, 0.13, 0.16, 0.28);
+    }
+
+    playTrainHorn() {
+      if (!this._canPlay()) return;
+      // Сочный аккорд гудка локомотива + выпуск пара
+      this._playTone('sawtooth', 165, 162, 0.58, 0.17, 0);
+      this._playTone('sawtooth', 208, 204, 0.58, 0.15, 0);
+      this._playTone('triangle', 248, 244, 0.52, 0.13, 0.03);
+      this._playNoise(0.38, 'bandpass', 1100, 520, 0.18);
+    }
   }
 
   NB.sound = new SoundEngine();

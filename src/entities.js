@@ -577,12 +577,28 @@
       this.isBoss = Boolean(isBoss);
       this.kind = kind || 'boris';
 
-      if (this.kind === 'zombotkin') {
+      if (this.kind === 'machinist') {
+        const mCfg = NB.CONFIG.MACHINIST;
+        const enc = Math.max(1, Math.floor(wave / mCfg.bossWaveInterval));
+        this.radius = mCfg.bossRadius;
+        this.maxHp = Math.round(mCfg.bossBaseHp + (enc - 1) * mCfg.bossHpPerEncounter);
+        this.speed = Math.min(110, mCfg.bossBaseSpeed + (enc - 1) * 5);
+        this.damage = mCfg.bossMeleeDamage;
+        this.trainDamage = mCfg.bossTrainDamage;
+        this.trainSpeed = mCfg.bossTrainSpeed;
+        this.scoreValue = mCfg.bossScore;
+        this.trainCooldown = 2.6;
+        this.trainDirX = 1;
+        this.trainDirY = 0;
+        this.trainHitPlayer = false;
+        this.smokeTimer = 0;
+      } else if (this.kind === 'zombotkin') {
         const zCfg = NB.CONFIG.ZOMBOTKIN;
         this.radius = this.isBoss ? zCfg.bossRadius : zCfg.radius;
         if (this.isBoss) {
-          this.maxHp = Math.round(zCfg.bossBaseHp + (bossEncounter - 1) * zCfg.bossHpPerEncounter);
-          this.speed = Math.min(185, zCfg.bossBaseSpeed + (bossEncounter - 1) * 10);
+          const enc = Math.max(1, Math.floor(wave / 6));
+          this.maxHp = Math.round(zCfg.bossBaseHp + (enc - 1) * zCfg.bossHpPerEncounter);
+          this.speed = Math.min(185, zCfg.bossBaseSpeed + (enc - 1) * 10);
           this.damage = zCfg.contactDamage + 4;
           this.spitDamage = zCfg.bossSpitDamage;
           this.scoreValue = zCfg.bossScore;
@@ -599,9 +615,10 @@
         const cfg = NB.CONFIG.ENEMY;
         this.radius = this.isBoss ? cfg.bossRadius : cfg.radius;
         if (this.isBoss) {
-          this.maxHp = Math.round(cfg.bossBaseHp + (bossEncounter - 1) * cfg.bossHpPerEncounter);
-          this.speed = Math.min(230, cfg.bossBaseSpeed + (bossEncounter - 1) * 12);
-          this.damage = Math.round(cfg.bossDamage + (bossEncounter - 1) * 3);
+          const enc = Math.max(1, Math.floor((wave - 3) / 6) + 1);
+          this.maxHp = Math.round(cfg.bossBaseHp + (enc - 1) * cfg.bossHpPerEncounter);
+          this.speed = Math.min(230, cfg.bossBaseSpeed + (enc - 1) * 12);
+          this.damage = Math.round(cfg.bossDamage + (enc - 1) * 3);
           this.scoreValue = cfg.bossScore;
         } else {
           this.maxHp = Math.round(cfg.baseHp + (wave - 1) * cfg.hpPerWave);
@@ -697,6 +714,12 @@
         this.knockVx *= dampFear;
         this.knockVy *= dampFear;
         arena.resolveCircle(this);
+        return;
+      }
+
+      // Логика босса Машиниста (медленный шаг, тяжёлый удар, глоток из бутылки и заезд на поезде)
+      if (this.kind === 'machinist') {
+        this._updateMachinist(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY);
         return;
       }
 
@@ -802,6 +825,155 @@
             this.isBoss ? 'НОКДАУН!' : 'БАМ!',
             '#facc15',
             20
+          );
+        }
+      }
+    }
+
+    _updateMachinist(dt, player, arena, game, dx, dy, dist, nx, ny, prevX, prevY) {
+      const mCfg = NB.CONFIG.MACHINIST;
+      if (this.trainCooldown > 0) this.trainCooldown -= dt;
+
+      if (this.state === 'chase') {
+        this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 6.5);
+        this.x += (nx * this.speed + this.knockVx) * dt;
+        this.y += (ny * this.speed + this.knockVy) * dt;
+        this.walkTime += dt * 0.72;
+
+        // Время сделать глоток из бутылки и вызвать поезд!
+        if (this.trainCooldown <= 0 && dist > 115) {
+          this.state = 'drink';
+          this.stateTimer = mCfg.bossDrinkDuration;
+          this.trainDirX = nx;
+          this.trainDirY = ny;
+          this.angle = Math.atan2(ny, nx);
+          NB.sound.playDrink();
+          game.spawnText(this.x, this.y - this.radius - 16, '🍺 ГЛОТОК...', '#fb923c', 20);
+        }
+      } else if (this.state === 'drink') {
+        this.stateTimer -= dt;
+        // Пока пьёт из бутылки — наводится на игрока и телеграфирует направление поезда
+        this.trainDirX = nx;
+        this.trainDirY = ny;
+        this.angle = lerpAngle(this.angle, Math.atan2(ny, nx), dt * 9);
+        this.x += this.knockVx * dt * 0.25;
+        this.y += this.knockVy * dt * 0.25;
+
+        if (this.stateTimer <= 0) {
+          this.state = 'train_charge';
+          this.stateTimer = mCfg.bossTrainDuration;
+          this.trainHitPlayer = false;
+          this.smokeTimer = 0;
+          this.angle = Math.atan2(this.trainDirY, this.trainDirX);
+          NB.sound.playTrainHorn();
+          game.addShake(11);
+          game.spawnText(this.x, this.y - this.radius - 20, '🚂 ТУ-ТУУУ!!', '#fde047', 23);
+        }
+      } else if (this.state === 'train_charge') {
+        this.stateTimer -= dt;
+        this.x += this.trainDirX * this.trainSpeed * dt;
+        this.y += this.trainDirY * this.trainSpeed * dt;
+        this.walkTime += dt * 3.5;
+
+        // Клубы пара и искры из трубы локомотива
+        this.smokeTimer -= dt;
+        if (this.smokeTimer <= 0) {
+          this.smokeTimer = 0.045;
+          const backX = this.x - this.trainDirX * 26;
+          const backY = this.y - this.trainDirY * 26;
+          game.spawnParticle(
+            backX + (Math.random() - 0.5) * 14,
+            backY + (Math.random() - 0.5) * 14,
+            -this.trainDirX * 65 + (Math.random() - 0.5) * 50,
+            -this.trainDirY * 65 + (Math.random() - 0.5) * 50,
+            9 + Math.random() * 5,
+            Math.random() < 0.28 ? '#fb923c' : '#cbd5e1',
+            0.42
+          );
+        }
+
+        // Проверяем столкновение поезда с игроком (по длинному корпусу локомотива)
+        if (!this.trainHitPlayer) {
+          const noseX = this.x + this.trainDirX * 56;
+          const noseY = this.y + this.trainDirY * 56;
+          const tailX = this.x - this.trainDirX * 52;
+          const tailY = this.y - this.trainDirY * 52;
+          const hitR = 34 + player.radius;
+          if (distToSegmentSq(player.x, player.y, tailX, tailY, noseX, noseY) <= hitR * hitR) {
+            if (player.takeDamage(this.trainDamage, this.x, this.y, game, 'machinist')) {
+              this.trainHitPlayer = true;
+              // Мощный отброс в сторону от рельсов
+              const perpX = -this.trainDirY;
+              const perpY = this.trainDirX;
+              const side = ((player.x - this.x) * perpX + (player.y - this.y) * perpY) >= 0 ? 1 : -1;
+              player.knockVx = this.trainDirX * 360 + perpX * side * 340;
+              player.knockVy = this.trainDirY * 360 + perpY * side * 340;
+              game.addShake(16);
+              game.spawnText(player.x, player.y - 36, '🚂 ПЕРЕЕХАЛ!', '#ef4444', 24);
+            }
+          }
+        }
+
+        // Поезд идёт напролом и тормозит, когда кончается таймер или упирается в стены арены
+        const pad = arena.wall + 56;
+        const hitWall = this.x <= pad || this.x >= arena.width - pad || this.y <= pad || this.y >= arena.height - pad;
+        if (hitWall) {
+          this.x = Math.max(pad, Math.min(arena.width - pad, this.x));
+          this.y = Math.max(pad, Math.min(arena.height - pad, this.y));
+          game.addShake(14);
+          game.spawnText(this.x, this.y - 44, 'БАБАХ!', '#fb923c', 22);
+          for (let i = 0; i < 12; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const spd = 80 + Math.random() * 190;
+            game.spawnParticle(this.x, this.y, Math.cos(a) * spd, Math.sin(a) * spd, 5, i % 2 === 0 ? '#f97316' : '#e2e8f0', 0.35);
+          }
+        }
+
+        if (this.stateTimer <= 0 || hitWall) {
+          this.state = 'train_recover';
+          this.stateTimer = 0.55;
+          this.trainCooldown = mCfg.bossTrainCooldown;
+          arena.resolveCircle(this);
+        }
+        return;
+      } else if (this.state === 'train_recover') {
+        this.stateTimer -= dt;
+        this.x += this.knockVx * dt * 0.3;
+        this.y += this.knockVy * dt * 0.3;
+        if (this.stateTimer <= 0) {
+          this.state = 'chase';
+        }
+      }
+
+      const damp = Math.exp(-9 * dt);
+      this.knockVx *= damp;
+      this.knockVy *= damp;
+      arena.resolveCircle(this);
+
+      // Обход препятствий при медленной ходьбе
+      if (this.state === 'chase') {
+        const moved = Math.hypot(this.x - prevX, this.y - prevY);
+        if (moved < this.speed * dt * 0.35) {
+          this.x += (-ny * this.strafeSign) * this.speed * dt * 0.9;
+          this.y += (nx * this.strafeSign) * this.speed * dt * 0.9;
+          arena.resolveCircle(this);
+        }
+      }
+
+      // Сокрушительный удар в ближнем бою (42 урона)
+      const hitDist = Math.hypot(player.x - this.x, player.y - this.y);
+      if (hitDist <= this.radius + player.radius + 10 && this.attackCooldown <= 0 && this.state !== 'drink') {
+        this.punchSide = this.punchSide === 0 ? 1 : 0;
+        this.punchAnim = 1;
+        this.attackCooldown = 0.95;
+        if (player.takeDamage(this.damage, this.x, this.y, game, 'machinist')) {
+          game.addShake(13);
+          game.spawnText(
+            (this.x + player.x) / 2,
+            (this.y + player.y) / 2 - 20,
+            'ТЯЖЁЛЫЙ УДАР!',
+            '#fb923c',
+            21
           );
         }
       }
@@ -917,7 +1089,9 @@
       this.hp -= dmg;
       this.hitFlash = 0.1;
 
-      const kbScale = this.isBoss ? 0.32 : 1.0;
+      const kbScale = this.kind === 'machinist'
+        ? (this.state === 'train_charge' ? 0.04 : 0.2)
+        : (this.isBoss ? 0.32 : 1.0);
       this.knockVx += dirX * knockback * kbScale;
       this.knockVy += dirY * knockback * kbScale;
 

@@ -1543,10 +1543,329 @@
     ctx.restore();
   }
 
+  // ===== БОСС-МАШИНИСТ: полосатая рубашка, зелёная бутылка и стилизованный локомотив =====
+  function drawMachinist(ctx, e, vis, time) {
+    const t = time || 0;
+    const isDrinking = e.state === 'drink';
+    const isTrain = e.state === 'train_charge';
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.84, Math.min(1, vis * 1.15));
+
+    // Предупреждающие рельсы вперёд, пока Машинист делает глоток перед стартом поезда
+    if (isDrinking) {
+      const pulse = 0.55 + Math.sin(t * 24) * 0.25;
+      const trackLen = 460;
+      const trackHalfW = 36;
+      ctx.save();
+      ctx.fillStyle = 'rgba(249, 115, 22, ' + (0.14 * pulse) + ')';
+      ctx.fillRect(26, -trackHalfW, trackLen, trackHalfW * 2);
+
+      // Шпалы
+      ctx.strokeStyle = 'rgba(253, 224, 71, ' + (0.48 * pulse) + ')';
+      ctx.lineWidth = 4;
+      for (let rx = 44; rx < trackLen + 20; rx += 28) {
+        ctx.beginPath();
+        ctx.moveTo(rx, -trackHalfW + 4);
+        ctx.lineTo(rx, trackHalfW - 4);
+        ctx.stroke();
+      }
+      // Две стальные рельсы
+      ctx.strokeStyle = 'rgba(251, 146, 60, ' + (0.85 * pulse) + ')';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(26, -trackHalfW + 10);
+      ctx.lineTo(26 + trackLen, -trackHalfW + 10);
+      ctx.moveTo(26, trackHalfW - 10);
+      ctx.lineTo(26 + trackLen, trackHalfW - 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Оранжево-медная аура босса под ногами / под поездом
+    ctx.fillStyle = isTrain ? 'rgba(249, 115, 22, 0.32)' : 'rgba(249, 115, 22, 0.22)';
+    ctx.strokeStyle = isTrain ? 'rgba(253, 224, 71, 0.85)' : 'rgba(251, 146, 60, 0.72)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, isTrain ? 64 : 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Во время рывка под Машинистом появляется мощный паровоз!
+    if (isTrain) {
+      const rumble = Math.sin(t * 48) * 1.4;
+      ctx.save();
+      ctx.translate(0, rumble);
+
+      // Тень локомотива
+      ctx.fillStyle = 'rgba(4, 6, 14, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-4, 6, 86, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Боковые красные шатуны и колёса
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.8;
+      for (let wx = -44; wx <= 36; wx += 26) {
+        drawRoundedRect(ctx, wx - 8, -38, 16, 6, 2);
+        ctx.fill();
+        ctx.stroke();
+        drawRoundedRect(ctx, wx - 8, 32, 16, 6, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Клинообразный метельник (отвал) спереди
+      ctx.fillStyle = '#b91c1c';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(86, 0);
+      ctx.lineTo(58, -32);
+      ctx.lineTo(52, -32);
+      ctx.lineTo(52, 32);
+      ctx.lineTo(58, 32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Золотые рёбра на метельнике
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(80, 0);
+      ctx.lineTo(56, -16);
+      ctx.moveTo(80, 0);
+      ctx.lineTo(56, 16);
+      ctx.stroke();
+
+      // Основная платформа и котёл паровоза
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.2;
+      drawRoundedRect(ctx, -68, -33, 124, 66, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Цилиндрический котёл спереди
+      ctx.fillStyle = e.hitFlash > 0 ? '#fef08a' : '#334155';
+      drawRoundedRect(ctx, -8, -24, 64, 48, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Латунные обручи на котле
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(10, -24, 5, 48);
+      ctx.fillRect(34, -24, 5, 48);
+
+      // Дымовая труба на носу котла (с огненным отсветом внутри)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(40, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(40, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Яркий главный прожектор и два буферных фонаря спереди
+      ctx.fillStyle = '#fef9c3';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(58, 0, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(55, -22, 4.5, 0, Math.PI * 2);
+      ctx.arc(55, 22, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Кабина машиниста сзади (красно-медная крыша-рамка)
+      ctx.fillStyle = '#991b1b';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3;
+      drawRoundedRect(ctx, -64, -31, 56, 62, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1f2937';
+      drawRoundedRect(ctx, -56, -24, 40, 48, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Сам Машинист (в кабине поезда — чуть сдвинут назад, пешком — по центру в масштабе босса)
+    ctx.save();
+    if (isTrain) {
+      ctx.translate(-34, 0);
+      ctx.scale(1.12, 1.12);
+    } else {
+      ctx.scale(1.48, 1.48);
+    }
+
+    const walk = e.walkTime * 9.5;
+    const punchSwing = e.punchAnim > 0 ? Math.sin(e.punchAnim * Math.PI) * 14 : 0;
+
+    if (!isTrain) {
+      drawShadow(ctx, 25, 23);
+      drawFeet(ctx, walk, !isDrinking, '#1f2937', '#1f2937', 12.5);
+    }
+
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+
+    // Широкие плечи в тёмно-серой полосатой рубашке железнодорожника
+    ctx.fillStyle = e.hitFlash > 0 ? '#fef08a' : '#374151';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 17, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Тонкие светлые полоски на рубашке (как на фото!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 15.5, 21, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+    ctx.lineWidth = 1.6;
+    for (let sx = -14; sx <= 14; sx += 5.5) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -24);
+      ctx.lineTo(sx, 24);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Золотой значок железнодорожника на воротнике + серебряный свисток на шнурке
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(8, -10, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, 9, -2.5, 6, 4.5, 1.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Руки
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.6;
+    ctx.fillStyle = '#4b5563';
+    const leftPush = (!isDrinking && !isTrain && e.punchSide === 0) ? punchSwing : 0;
+    const rightPush = (!isDrinking && !isTrain && e.punchSide === 1) ? punchSwing : 0;
+
+    // Левая рука
+    drawRoundedRect(ctx, 2 + leftPush, -22, 17, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f1bfa0';
+    ctx.beginPath();
+    ctx.arc(20 + leftPush, -18, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Правая рука (держит зелёную бутылку — при глотке подносит ко рту!)
+    ctx.fillStyle = '#4b5563';
+    if (isDrinking) {
+      drawRoundedRect(ctx, 4, 4, 14, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      drawRoundedRect(ctx, 2 + rightPush, 14, 17, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f1bfa0';
+      ctx.beginPath();
+      ctx.arc(20 + rightPush, 18, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Зелёная стеклянная бутылка
+    ctx.save();
+    if (isDrinking) {
+      const tilt = Math.sin(t * 14) * 0.12;
+      ctx.translate(15, 2);
+      ctx.rotate(-0.35 + tilt);
+    } else {
+      ctx.translate(22 + rightPush, 18);
+      ctx.rotate(0.45);
+    }
+    ctx.fillStyle = '#15803d';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, -4, -3.5, 11, 7, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#16a34a';
+    drawRoundedRect(ctx, 6, -2, 6, 4, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#dcfce7';
+    ctx.fillRect(-1, -2.2, 5, 1.6);
+    ctx.restore();
+
+    // Голова Машиниста: тёплая кожа, седеющие взъерошенные волосы и лёгкая щетина
+    ctx.fillStyle = e.hitFlash > 0 ? '#fef9c3' : '#f1bfa0';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(1, 0, 12.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Седые с проседью волосы (вид сверху)
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(-2.5, 0, 11.7, Math.PI * 0.34, Math.PI * 1.66);
+    ctx.quadraticCurveTo(4.5, -5.5, 5.2, 0);
+    ctx.quadraticCurveTo(4.5, 5.5, 2.8, 9.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Тёмные прядки проседи
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-7, -5);
+    ctx.lineTo(1, -6);
+    ctx.moveTo(-8, 1);
+    ctx.lineTo(2, 0.5);
+    ctx.moveTo(-7, 6);
+    ctx.lineTo(1, 5.5);
+    ctx.stroke();
+
+    // Хитрые прищуренные глаза и густые брови
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.arc(8.2, -3.7, 1.7, 0, Math.PI * 2);
+    ctx.arc(8.2, 3.7, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(6.3, -6.5);
+    ctx.lineTo(9.4, -1.7);
+    ctx.moveTo(6.3, 6.5);
+    ctx.lineTo(9.4, 1.7);
+    ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
   NB.Sprites = {
     drawPlayer: drawPlayer,
     drawBoris: drawBoris,
     drawZombotkin: drawZombotkin,
+    drawMachinist: drawMachinist,
     drawCorsacFox: drawCorsacFox,
     drawSpitProjectile: drawSpitProjectile,
     drawToxicPuddle: drawToxicPuddle,

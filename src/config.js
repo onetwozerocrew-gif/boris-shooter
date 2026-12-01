@@ -84,7 +84,7 @@
           icon: '🥟',
           chargeMax: 340,
           chargePerKill: 46,
-          duration: 4.8,
+          duration: 3.6,
           color: '#f59e0b'
         }
       },
@@ -266,7 +266,7 @@
 
       bossEveryNWaves: 3,
       bossRadius: 34,
-      bossBaseHp: 440,
+      bossBaseHp: 600,
       bossHpPerEncounter: 210,
       bossBaseSpeed: 152,
       bossDamage: 18,
@@ -297,12 +297,30 @@
       score: 180,
 
       bossRadius: 38,
-      bossBaseHp: 760,
+      bossBaseHp: 900,
       bossHpPerEncounter: 290,
       bossBaseSpeed: 116,
       bossSpitDamage: 18,
       bossPuddleDamage: 10,
       bossScore: 1250
+    },
+
+    MACHINIST: {
+      name: 'Машинист',
+      bossName: 'БОСС-МАШИНИСТ',
+      portrait: 'assets/portraits/machinist.jpg?v=10',
+      bossWaveInterval: 8,
+      bossRadius: 40,
+      bossBaseHp: 1700,
+      bossHpPerEncounter: 450,
+      bossBaseSpeed: 82,
+      bossMeleeDamage: 42,
+      bossTrainDamage: 100,
+      bossTrainSpeed: 400,
+      bossDrinkDuration: 1.05,
+      bossTrainDuration: 1.65,
+      bossTrainCooldown: 5.4,
+      bossScore: 2200
     },
 
     PICKUPS: {

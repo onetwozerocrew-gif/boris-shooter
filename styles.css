@@ -1124,6 +1124,20 @@ body.touch-mode.in-game .mobile-controls {
   background: linear-gradient(180deg, #fde047 0%, #84cc16 100%);
 }
 
+.boss-bar.machinist {
+  border-color: #f97316;
+  background: rgba(34, 18, 10, 0.95);
+  box-shadow: 0 5px 0 var(--ink), 0 0 26px rgba(249, 115, 22, 0.5);
+}
+
+.boss-bar.machinist .boss-title {
+  color: #fb923c;
+}
+
+.boss-bar.machinist .boss-fill {
+  background: linear-gradient(180deg, #fbbf24 0%, #ea580c 100%);
+}
+
 .bar-text {
   position: absolute;
   inset: 0;
