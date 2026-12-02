@@ -15,3 +15,7 @@ desktop.ini
 .vscode/
 .idea/
 *.log
+
+# Локальные секреты и API-ключи
+.env
+.env.local

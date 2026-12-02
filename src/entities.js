@@ -1285,6 +1285,9 @@
       }
 
       NB.sound.playHit(isCrit);
+      if (!fromUlt && game && typeof game.triggerHitmarker === 'function') {
+        game.triggerHitmarker(Boolean(isCrit));
+      }
 
       const hitWords = ['БАЦ!', 'ХРЯСЬ!', 'ТЫЩ!'];
       const label = isCrit

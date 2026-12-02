@@ -86,6 +86,10 @@
       this.viewWidth = window.innerWidth;
       this.viewHeight = window.innerHeight;
       this._lastFrame = 0;
+      this.hitmarkerTimer = 0;
+      this.hitmarkerCrit = false;
+      this.ambientDrops = [];
+      this._boundLoop = this._loop.bind(this);
 
       if (this.isTouchDevice) {
         document.body.classList.add('touch-mode');
@@ -94,6 +98,7 @@
       this._bindEvents();
       this._bindTouchControls();
       this.resize();
+      this._initAmbientParticles();
       this.ui.updateHighScore(this.highScore);
       this.ui.updateHeroStats(this.heroStats);
       this.ui.updateUnlocks(this.unlocks);
@@ -103,7 +108,62 @@
       this._cloudSyncTimer = null;
       this._cloudAttached = false;
       this._setupCloud();
-      requestAnimationFrame(this._loop.bind(this));
+      requestAnimationFrame(this._boundLoop);
+    }
+
+    // ===== ФОНОВЫЕ ЧАСТИЦЫ И ХИТМАРКЕР =====
+    _initAmbientParticles() {
+      const count = this.isTouchDevice ? 32 : 55;
+      const w = Math.max(320, this.viewWidth || window.innerWidth);
+      const h = Math.max(240, this.viewHeight || window.innerHeight);
+      this.ambientDrops = [];
+      for (let i = 0; i < count; i++) {
+        this.ambientDrops.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          len: 8 + Math.random() * 10,
+          speed: 310 + Math.random() * 170,
+          alpha: 0.14 + Math.random() * 0.18
+        });
+      }
+    }
+
+    _updateAmbientParticles(dt) {
+      const w = Math.max(1, this.viewWidth);
+      const h = Math.max(1, this.viewHeight);
+      for (let i = 0; i < this.ambientDrops.length; i++) {
+        const d = this.ambientDrops[i];
+        d.x -= 0.22 * d.speed * dt;
+        d.y += d.speed * dt;
+        if (d.y > h + 20) {
+          d.y = -20;
+          d.x = Math.random() * (w + 120);
+        }
+        if (d.x < -20) {
+          d.x += w + 40;
+        }
+      }
+    }
+
+    _drawAmbientParticles(ctx) {
+      if (!this.ambientDrops.length) return;
+      ctx.save();
+      ctx.lineWidth = 1.15;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < this.ambientDrops.length; i++) {
+        const d = this.ambientDrops[i];
+        ctx.strokeStyle = 'rgba(148, 197, 255, ' + d.alpha + ')';
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - d.len * 0.22, d.y + d.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    triggerHitmarker(isCrit) {
+      this.hitmarkerTimer = isCrit ? 0.16 : 0.11;
+      this.hitmarkerCrit = Boolean(isCrit);
     }
 
     // ===== ОБЛАЧНЫЙ ПРОФИЛЬ И СИНХРОНИЗАЦИЯ (FIREBASE) =====
@@ -459,12 +519,15 @@
 
     _checkOrientation() {
       // На мобильных игра работает только в горизонтальной ориентации
+      const wasPaused = this.pausedForRotate;
       const needsRotate = this.isTouchDevice && this.viewHeight > this.viewWidth;
       this.pausedForRotate = needsRotate;
       this.ui.setRotateOverlay(needsRotate);
       if (needsRotate) {
         this._resetTouchInput();
         this.input.mouseDown = false;
+      } else if (wasPaused) {
+        this._lastFrame = 0;
       }
     }
 
@@ -669,6 +732,13 @@
 
       window.addEventListener('keydown', function (e) {
         const code = e.code;
+
+        if (code === 'Escape' && self.state === 'menu') {
+          self.ui.closeShop();
+          self.ui.closeAuthModal();
+          self.ui.closeLeaderboard();
+          return;
+        }
 
         if ((code === 'Escape' || code === 'KeyP') && self.state === 'playing') {
           e.preventDefault();
@@ -1439,7 +1509,7 @@
         this.spawnText(enemy.x, enemy.y - 24, 'НОКАУТ! +' + coinReward + '🪙', '#fb923c', 18);
       }
 
-      const burstCount = enemy.isBoss ? 26 : 12;
+      const burstCount = enemy.isBoss ? 22 : 8;
       for (let i = 0; i < burstCount; i++) {
         const a = Math.random() * Math.PI * 2;
         const spd = 80 + Math.random() * (enemy.isBoss ? 300 : 190);
@@ -1463,6 +1533,16 @@
       this.input.mouseDown = false;
       this._resetTouchInput();
       NB.sound.playGameOver();
+      this.addShake(16);
+
+      if (this.player) {
+        for (let i = 0; i < 14; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 90 + Math.random() * 240;
+          const col = i % 3 === 0 ? '#ef4444' : (i % 3 === 1 ? '#fde047' : '#ffffff');
+          this.spawnParticle(this.player.x, this.player.y, Math.cos(a) * spd, Math.sin(a) * spd, 5 + Math.random() * 4, col, 0.42);
+        }
+      }
 
       // Забег окончен — очищаем автосейв волны и обновляем статистику героя
       this._updateAndSaveHeroStats();
@@ -1508,13 +1588,28 @@
 
       if (this.state !== 'playing' || !this.player || this.pausedForRotate || this.pausedForModal || this.pausedByUser) return;
 
-      if (this.hitStopTimer > 0) {
-        this.hitStopTimer -= dt;
-        return;
+      if (this.hitmarkerTimer > 0) {
+        this.hitmarkerTimer = Math.max(0, this.hitmarkerTimer - dt);
       }
 
       if (this.damageFlash > 0) {
         this.damageFlash = Math.max(0, this.damageFlash - dt * 1.4);
+      }
+
+      // Тряска экрана продолжает затухать даже во время короткого hitStop
+      if (this.camera.shake > 0.1) {
+        this.camera.shakeX = (Math.random() - 0.5) * 2 * this.camera.shake;
+        this.camera.shakeY = (Math.random() - 0.5) * 2 * this.camera.shake;
+        this.camera.shake *= Math.exp(-15 * dt);
+      } else {
+        this.camera.shake = 0;
+        this.camera.shakeX = 0;
+        this.camera.shakeY = 0;
+      }
+
+      if (this.hitStopTimer > 0) {
+        this.hitStopTimer -= dt;
+        return;
       }
 
       this.player.update(dt, this.input, this.arena, this.camera, this);
@@ -1538,17 +1633,6 @@
       this.camera.x += (targetCamX - this.camera.x) * Math.min(1, dt * camFollow);
       this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * camFollow);
       this._clampCamera();
-
-      // Тряска экрана (screen shake)
-      if (this.camera.shake > 0.1) {
-        this.camera.shakeX = (Math.random() - 0.5) * 2 * this.camera.shake;
-        this.camera.shakeY = (Math.random() - 0.5) * 2 * this.camera.shake;
-        this.camera.shake *= Math.exp(-15 * dt);
-      } else {
-        this.camera.shake = 0;
-        this.camera.shakeX = 0;
-        this.camera.shakeY = 0;
-      }
 
       // Спавн врагов текущей волны (во время боя с Машинистом спавн сильно замедлен и ограничен)
       let hasMachinistBoss = false;
@@ -1835,8 +1919,23 @@
         NB.Sprites.drawCorsacFox(ctx, this.foxes[i]);
       }
 
-      // 4. Игрок
+      // 4. Игрок и компактная полоска перезарядки прямо над ним
       NB.Sprites.drawPlayer(ctx, this.player);
+      if (this.player.reloading) {
+        const reloadRatio = 1 - Math.max(0, this.player.reloadTimer / this.player.cfg.weapon.reloadTime);
+        const rw = 40;
+        const rh = 5;
+        const rx = this.player.x - rw / 2;
+        const ry = this.player.y - this.player.radius - 16;
+        ctx.save();
+        ctx.fillStyle = '#0b0d14';
+        ctx.fillRect(rx - 1.5, ry - 1.5, rw + 3, rh + 3);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(rx, ry, rw * Math.max(0, Math.min(1, reloadRatio)), rh);
+        ctx.restore();
+      }
 
       // 5. Препятствия (машины, ящики, столбы)
       this.arena.drawObstacles(ctx);
@@ -1890,6 +1989,24 @@
         lightExtras
       );
 
+      // 7.5. Фоновые капли ночного дождя и маркер босса за краем экрана
+      this._drawAmbientParticles(ctx);
+
+      let offscreenBoss = null;
+      for (let i = 0; i < this.enemies.length; i++) {
+        if (this.enemies[i].isBoss && !this.enemies[i].dead) {
+          offscreenBoss = this.enemies[i];
+          break;
+        }
+      }
+      if (offscreenBoss) {
+        const bsx = (offscreenBoss.x - camDrawX) * this.zoom;
+        const bsy = (offscreenBoss.y - camDrawY) * this.zoom;
+        if (bsx < 24 || bsx > W - 24 || bsy < 24 || bsy > H - 24) {
+          this._drawBossIndicator(ctx, bsx, bsy, W, H, offscreenBoss.kind);
+        }
+      }
+
       // 8. Комиксные надписи попаданий/критов поверх темноты
       ctx.save();
       ctx.scale(this.zoom, this.zoom);
@@ -1899,11 +2016,16 @@
       }
       ctx.restore();
 
-      // 9. Красная виньетка при получении урона
-      if (this.damageFlash > 0) {
+      // 9. Красная виньетка при получении урона или низком HP (<= 30%)
+      const hpRatio = this.player.maxHp > 0 ? this.player.hp / this.player.maxHp : 1;
+      const lowHpPulse = (this.state === 'playing' && hpRatio > 0 && hpRatio <= 0.3)
+        ? (0.18 + Math.sin(this.time * 7) * 0.08)
+        : 0;
+      const vignetteAlpha = Math.max(this.damageFlash * 0.85, lowHpPulse);
+      if (vignetteAlpha > 0.01) {
         const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.28, W / 2, H / 2, Math.max(W, H) * 0.72);
         grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
-        grad.addColorStop(1, 'rgba(239, 68, 68, ' + (this.damageFlash * 0.85) + ')');
+        grad.addColorStop(1, 'rgba(239, 68, 68, ' + vignetteAlpha.toFixed(3) + ')');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
       }
@@ -1923,6 +2045,47 @@
       ctx.fillRect(x - w / 2, y, w, h);
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, ratio)), h);
+      ctx.restore();
+    }
+
+    _drawBossIndicator(ctx, sx, sy, W, H, bossKind) {
+      const cx = W / 2;
+      const cy = H / 2;
+      const dx = sx - cx;
+      const dy = sy - cy;
+      const ang = Math.atan2(dy, dx);
+      const pad = 34;
+      const halfW = Math.max(20, cx - pad);
+      const halfH = Math.max(20, cy - pad);
+      const cos = Math.cos(ang);
+      const sin = Math.sin(ang);
+      const tx = Math.abs(cos) > 0.001 ? halfW / Math.abs(cos) : 1e9;
+      const ty = Math.abs(sin) > 0.001 ? halfH / Math.abs(sin) : 1e9;
+      const t = Math.min(tx, ty);
+      const ix = cx + cos * t;
+      const iy = cy + sin * t;
+
+      let fill = '#ef4444';
+      if (bossKind === 'zombotkin') fill = '#facc15';
+      else if (bossKind === 'machinist') fill = '#f97316';
+      else if (bossKind === 'fireman') fill = '#ff4d6d';
+
+      const pulse = 1 + Math.sin(this.time * 9) * 0.12;
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(ang);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#0b0d14';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(13, 0);
+      ctx.lineTo(-9, -9);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-9, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -1975,6 +2138,28 @@
         ctx.fill();
       }
 
+      // Хитмаркер на прицеле при попадании по врагу
+      if (this.hitmarkerTimer > 0) {
+        const dur = this.hitmarkerCrit ? 0.16 : 0.11;
+        const alpha = Math.min(1, this.hitmarkerTimer / dur);
+        const inner = this.hitmarkerCrit ? 6 : 5;
+        const outer = this.hitmarkerCrit ? 15 : 12;
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = this.hitmarkerCrit ? '#fde047' : '#ffffff';
+        ctx.lineWidth = this.hitmarkerCrit ? 3 : 2.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-outer, -outer);
+        ctx.lineTo(-inner, -inner);
+        ctx.moveTo(inner, inner);
+        ctx.lineTo(outer, outer);
+        ctx.moveTo(outer, -outer);
+        ctx.lineTo(inner, -inner);
+        ctx.moveTo(-inner, inner);
+        ctx.lineTo(-outer, outer);
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
 
@@ -1999,6 +2184,7 @@
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
+      this._drawAmbientParticles(ctx);
     }
 
     _loop(timestamp) {
@@ -2006,10 +2192,13 @@
       const dt = Math.min(0.05, Math.max(0.001, (timestamp - this._lastFrame) / 1000));
       this._lastFrame = timestamp;
 
+      if (!this.pausedByUser && !this.pausedForRotate) {
+        this._updateAmbientParticles(dt);
+      }
       this._update(dt);
       this._render();
 
-      requestAnimationFrame(this._loop.bind(this));
+      requestAnimationFrame(this._boundLoop);
     }
   }
 

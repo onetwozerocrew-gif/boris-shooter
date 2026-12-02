@@ -1398,7 +1398,7 @@ body.touch-mode.in-game .mobile-controls {
 }
 
 .dash-track {
-  height: 17px;
+  height: 20px;
 }
 
 .dash-fill {
@@ -1410,7 +1410,14 @@ body.touch-mode.in-game .mobile-controls {
 }
 
 .ult-track {
-  height: 17px;
+  height: 20px;
+}
+
+.dash-track .bar-text,
+.ult-track .bar-text {
+  font-size: 10.5px;
+  white-space: nowrap;
+  line-height: 1;
 }
 
 .ult-fill {
