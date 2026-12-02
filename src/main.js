@@ -36,6 +36,22 @@
       return game.buyUpgrade(charId);
     };
 
+    ui.onLogin = function (nick, pin) {
+      return game.loginCloud(nick, pin);
+    };
+
+    ui.onSyncCloud = function () {
+      return game.syncCloudNow();
+    };
+
+    ui.onLogout = function () {
+      return game.logoutCloud();
+    };
+
+    ui.onLoadLeaderboard = function () {
+      return game.loadLeaderboard();
+    };
+
     ui.showMenu();
 
     // Сохраняем ссылку для отладки в консоли при необходимости

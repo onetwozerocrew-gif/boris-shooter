@@ -99,7 +99,252 @@
       this.ui.updateUnlocks(this.unlocks);
       this.ui.updateShop(this.coins, this.upgrades);
       this.ui.updateContinueButton(this.loadSavedRun());
+      this.cloudUser = null;
+      this._cloudSyncTimer = null;
+      this._cloudAttached = false;
+      this._setupCloud();
       requestAnimationFrame(this._loop.bind(this));
+    }
+
+    // ===== ОБЛАЧНЫЙ ПРОФИЛЬ И СИНХРОНИЗАЦИЯ (FIREBASE) =====
+    _setupCloud() {
+      const self = this;
+      const attach = function (cloud) {
+        if (!cloud || self._cloudAttached) return;
+        self._cloudAttached = true;
+        cloud.onAuthChange(function (info) {
+          self.cloudUser = info && info.user ? info.user : null;
+          if (info && info.user && info.profile) {
+            self._applyCloudProfile(info.profile, true);
+          }
+          self.ui.updateProfileState(self.cloudUser, self.cloudUser ? 'Синхронизировано' : '');
+        });
+      };
+      if (NB.cloud) {
+        attach(NB.cloud);
+      } else {
+        window.addEventListener('nb-cloud-ready', function (e) {
+          attach((e && e.detail) || NB.cloud);
+        });
+      }
+    }
+
+    _collectCloudPayload() {
+      let maxWave = (this.unlocks && this.unlocks.maxWaveCompleted) || 0;
+      let bestHero = this.selectedCharId || 'andrey';
+      let bestHeroScore = -1;
+      const statsKeys = Object.keys(this.heroStats || {});
+      for (let i = 0; i < statsKeys.length; i++) {
+        const k = statsKeys[i];
+        const st = this.heroStats[k];
+        if (!st) continue;
+        if ((st.wave || 0) > maxWave) maxWave = st.wave || 0;
+        if ((st.score || 0) > bestHeroScore) {
+          bestHeroScore = st.score || 0;
+          bestHero = k;
+        }
+      }
+      const saved = this.loadSavedRun();
+      if (saved && saved.wave > maxWave) maxWave = saved.wave;
+      const heroCfg = NB.CONFIG.CHARACTERS[bestHero];
+      return {
+        nick: (this.cloudUser && this.cloudUser.nick) || '',
+        highScore: this.highScore || 0,
+        maxWave: maxWave,
+        coins: this.coins || 0,
+        upgrades: this.upgrades || {},
+        heroStats: this.heroStats || {},
+        unlocks: this.unlocks || { tema: false, maxWaveCompleted: 0 },
+        savedRun: saved,
+        bestHero: heroCfg ? heroCfg.name : bestHero
+      };
+    }
+
+    _applyCloudProfile(profile, isMerge) {
+      if (!profile || typeof profile !== 'object') return;
+      const heroes = NB.CONFIG.CHARACTER_ORDER || ['andrey', 'pasha', 'lekha', 'tema'];
+
+      if (isMerge) {
+        this.highScore = Math.max(this.highScore || 0, profile.highScore || 0);
+        this.coins = Math.max(this.coins || 0, profile.coins || 0);
+
+        const nextUpgrades = {};
+        const pUpg = profile.upgrades || {};
+        for (let i = 0; i < heroes.length; i++) {
+          const h = heroes[i];
+          nextUpgrades[h] = Math.max((this.upgrades && this.upgrades[h]) || 0, pUpg[h] || 0);
+        }
+        this.upgrades = nextUpgrades;
+
+        const pUnl = profile.unlocks || {};
+        this.unlocks = {
+          tema: Boolean((this.unlocks && this.unlocks.tema) || pUnl.tema),
+          maxWaveCompleted: Math.max((this.unlocks && this.unlocks.maxWaveCompleted) || 0, pUnl.maxWaveCompleted || 0)
+        };
+
+        const nextStats = {};
+        const pStats = profile.heroStats || {};
+        for (let i = 0; i < heroes.length; i++) {
+          const h = heroes[i];
+          const lSt = this.heroStats && this.heroStats[h];
+          const cSt = pStats[h];
+          if (lSt || cSt) {
+            nextStats[h] = {
+              score: Math.max((lSt && lSt.score) || 0, (cSt && cSt.score) || 0),
+              wave: Math.max((lSt && lSt.wave) || 0, (cSt && cSt.wave) || 0)
+            };
+          }
+        }
+        this.heroStats = nextStats;
+
+        const localRun = this.loadSavedRun();
+        const cloudRun = profile.savedRun && typeof profile.savedRun === 'object' ? profile.savedRun : null;
+        let chosenRun = localRun;
+        if (!localRun && cloudRun) {
+          chosenRun = cloudRun;
+        } else if (localRun && cloudRun) {
+          chosenRun = (cloudRun.savedAt || 0) > (localRun.savedAt || 0) ? cloudRun : localRun;
+        }
+        try {
+          if (chosenRun) {
+            localStorage.setItem(NB.CONFIG.SAVE_KEY, JSON.stringify(chosenRun));
+          }
+        } catch (err) {}
+      } else {
+        this.highScore = profile.highScore || 0;
+        this.coins = profile.coins || 0;
+
+        const nextUpgrades = {};
+        const pUpg = profile.upgrades || {};
+        for (let i = 0; i < heroes.length; i++) {
+          const h = heroes[i];
+          nextUpgrades[h] = Math.max(0, Math.min(3, Math.floor(pUpg[h] || 0)));
+        }
+        this.upgrades = nextUpgrades;
+
+        const pUnl = profile.unlocks || {};
+        this.unlocks = {
+          tema: Boolean(pUnl.tema),
+          maxWaveCompleted: Math.max(0, Math.floor(pUnl.maxWaveCompleted || 0))
+        };
+
+        this.heroStats = profile.heroStats && typeof profile.heroStats === 'object' ? profile.heroStats : {};
+
+        const cloudRun = profile.savedRun && typeof profile.savedRun === 'object' ? profile.savedRun : null;
+        try {
+          if (cloudRun) {
+            localStorage.setItem(NB.CONFIG.SAVE_KEY, JSON.stringify(cloudRun));
+          } else {
+            localStorage.removeItem(NB.CONFIG.SAVE_KEY);
+          }
+        } catch (err) {}
+      }
+
+      // Сохраняем объединённый профиль в локальный кэш и обновляем UI
+      this._saveHighScore(this.highScore);
+      this._saveCoins();
+      this._saveUpgrades();
+      try {
+        localStorage.setItem(NB.CONFIG.STATS_KEY, JSON.stringify(this.heroStats));
+        localStorage.setItem(NB.CONFIG.UNLOCK_KEY, JSON.stringify(this.unlocks));
+      } catch (err) {}
+
+      this.ui.updateHighScore(this.highScore);
+      this.ui.updateHeroStats(this.heroStats);
+      this.ui.updateUnlocks(this.unlocks);
+      this.ui.updateShop(this.coins, this.upgrades);
+      this.ui.updateContinueButton(this.loadSavedRun());
+    }
+
+    _scheduleCloudSync(immediate) {
+      if (!NB.cloud || !this.cloudUser) return;
+      const self = this;
+      if (this._cloudSyncTimer) {
+        clearTimeout(this._cloudSyncTimer);
+        this._cloudSyncTimer = null;
+      }
+      const runSync = function () {
+        self._cloudSyncTimer = null;
+        if (!NB.cloud || !self.cloudUser) return;
+        NB.cloud.saveProgress(self._collectCloudPayload()).then(function (ok) {
+          if (self.cloudUser) {
+            self.ui.updateProfileState(self.cloudUser, ok ? 'Сохранено в облако' : 'Офлайн (сохранено локально)');
+          }
+        });
+      };
+      if (immediate) {
+        runSync();
+      } else {
+        this._cloudSyncTimer = setTimeout(runSync, 900);
+      }
+    }
+
+    async loginCloud(nick, pin) {
+      if (!NB.cloud || !NB.cloud.isReady()) {
+        throw new Error('Облако ещё не подключилось — проверь интернет');
+      }
+      const res = await NB.cloud.signInOrRegister(nick, pin);
+      this.cloudUser = { uid: res.uid, nick: res.nick };
+      if (res.profile) {
+        this._applyCloudProfile(res.profile, true);
+      }
+      await NB.cloud.saveProgress(this._collectCloudPayload());
+      this.ui.updateProfileState(
+        this.cloudUser,
+        res.isNew ? 'Профиль создан и синхронизирован' : 'Прогресс синхронизирован'
+      );
+      return res;
+    }
+
+    async syncCloudNow() {
+      if (!NB.cloud || !this.cloudUser) return false;
+      const profile = await NB.cloud.fetchProfile();
+      if (profile) {
+        this._applyCloudProfile(profile, false);
+      } else {
+        await NB.cloud.saveProgress(this._collectCloudPayload());
+      }
+      this.ui.updateProfileState(this.cloudUser, 'Синхронизировано');
+      return true;
+    }
+
+    async logoutCloud() {
+      if (NB.cloud && this.cloudUser) {
+        await NB.cloud.saveProgress(this._collectCloudPayload());
+        await NB.cloud.logout();
+      }
+      this.cloudUser = null;
+      const keysToClear = [
+        NB.CONFIG.STORAGE_KEY,
+        NB.CONFIG.SAVE_KEY,
+        NB.CONFIG.STATS_KEY,
+        NB.CONFIG.UNLOCK_KEY,
+        NB.CONFIG.COINS_KEY,
+        NB.CONFIG.UPGRADES_KEY
+      ];
+      for (let i = 0; i < keysToClear.length; i++) {
+        try {
+          localStorage.removeItem(keysToClear[i]);
+        } catch (err) {}
+      }
+      this.highScore = 0;
+      this.coins = 0;
+      this.upgrades = this._loadUpgrades();
+      this.heroStats = {};
+      this.unlocks = { tema: false, maxWaveCompleted: 0 };
+      this.ui.updateHighScore(0);
+      this.ui.updateHeroStats({});
+      this.ui.updateUnlocks(this.unlocks);
+      this.ui.updateShop(0, this.upgrades);
+      this.ui.updateContinueButton(null);
+      this.ui.updateProfileState(null, '');
+    }
+
+    async loadLeaderboard() {
+      if (!NB.cloud || !NB.cloud.isReady()) {
+        throw new Error('Сервер рейтинга ещё загружается');
+      }
+      return NB.cloud.fetchLeaderboard();
     }
 
     _loadCoins() {
@@ -157,6 +402,7 @@
       this._saveCoins();
       this._saveUpgrades();
       this.ui.updateShop(this.coins, this.upgrades);
+      this._scheduleCloudSync(true);
       return true;
     }
 
@@ -280,6 +526,7 @@
         localStorage.setItem(NB.CONFIG.UNLOCK_KEY, JSON.stringify(this.unlocks));
       } catch (err) {}
       this.ui.updateUnlocks(this.unlocks);
+      this._scheduleCloudSync(true);
     }
 
     isCharacterUnlocked(charId) {
@@ -348,6 +595,7 @@
         localStorage.setItem(NB.CONFIG.SAVE_KEY, JSON.stringify(payload));
       } catch (err) {}
       this._updateAndSaveHeroStats();
+      this._scheduleCloudSync(false);
     }
 
     clearSavedRun() {
@@ -908,6 +1156,7 @@
       this.ui.updateContinueButton(this.loadSavedRun());
       this.ui.updateShop(this.coins, this.upgrades);
       this.ui.showMenu();
+      this._scheduleCloudSync(true);
     }
 
     _getWaveEnemyCount(wave) {
@@ -1233,6 +1482,7 @@
         coinsTotal: this.coins
       });
       this.ui.updateShop(this.coins, this.upgrades);
+      this._scheduleCloudSync(true);
     }
 
     _clampCamera() {

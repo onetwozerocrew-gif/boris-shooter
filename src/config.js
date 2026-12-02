@@ -3,7 +3,7 @@
 
   // Глобальные параметры игры и баланс персонажей
   NB.CONFIG = {
-    VERSION: 'v1.12',
+    VERSION: 'v1.13',
     STORAGE_KEY: 'night_brawl_highscore_v1',
     SAVE_KEY: 'night_brawl_run_save_v1',
     STATS_KEY: 'night_brawl_stats_v1',
@@ -11,6 +11,7 @@
     SOUND_KEY: 'night_brawl_sound_enabled_v1',
     COINS_KEY: 'night_brawl_coins_v1',
     UPGRADES_KEY: 'night_brawl_upgrades_v1',
+    NICK_KEY: 'night_brawl_nick_v1',
 
     // Монеты за убийство врагов (копятся между забегами)
     COINS: {

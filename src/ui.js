@@ -17,6 +17,11 @@
       this._coins = 0;
       this._upgrades = {};
       this.onBuyUpgrade = null;
+      this._cloudUser = null;
+      this.onLogin = null;
+      this.onSyncCloud = null;
+      this.onLogout = null;
+      this.onLoadLeaderboard = null;
 
       this.el = {
         menuScreen: document.getElementById('menu-screen'),
@@ -36,6 +41,28 @@
         shopList: document.getElementById('shop-list'),
         btnShopClose: document.getElementById('btn-shop-close'),
         goCoins: document.getElementById('go-coins'),
+
+        btnProfile: document.getElementById('btn-profile'),
+        btnLeaderboard: document.getElementById('btn-leaderboard'),
+        authScreen: document.getElementById('auth-screen'),
+        authForm: document.getElementById('auth-form'),
+        authNick: document.getElementById('auth-nick'),
+        authPin: document.getElementById('auth-pin'),
+        authError: document.getElementById('auth-error'),
+        btnAuthSubmit: document.getElementById('btn-auth-submit'),
+        btnAuthClose: document.getElementById('btn-auth-close'),
+        profileView: document.getElementById('profile-view'),
+        profileNickLabel: document.getElementById('profile-nick-label'),
+        profileSyncStatus: document.getElementById('profile-sync-status'),
+        profileError: document.getElementById('profile-error'),
+        btnCloudSync: document.getElementById('btn-cloud-sync'),
+        btnCloudLogout: document.getElementById('btn-cloud-logout'),
+        btnProfileClose: document.getElementById('btn-profile-close'),
+
+        leaderboardScreen: document.getElementById('leaderboard-screen'),
+        leaderboardList: document.getElementById('leaderboard-list'),
+        btnLbRefresh: document.getElementById('btn-lb-refresh'),
+        btnLbClose: document.getElementById('btn-lb-close'),
 
         btnPause: document.getElementById('btn-pause'),
         pauseSub: document.getElementById('pause-sub'),
@@ -246,6 +273,78 @@
         });
       }
 
+      // Облачный профиль (вход Ник + PIN, синхронизация, выход)
+      if (this.el.btnProfile) {
+        this.el.btnProfile.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          self.hideHeroDescToast();
+          self.openAuthModal();
+        });
+      }
+      if (this.el.btnAuthClose) {
+        this.el.btnAuthClose.addEventListener('click', function () {
+          NB.sound.playClick();
+          self.closeAuthModal();
+        });
+      }
+      if (this.el.btnProfileClose) {
+        this.el.btnProfileClose.addEventListener('click', function () {
+          NB.sound.playClick();
+          self.closeAuthModal();
+        });
+      }
+      if (this.el.authScreen) {
+        this.el.authScreen.addEventListener('click', function (e) {
+          if (e.target === self.el.authScreen) self.closeAuthModal();
+        });
+      }
+      if (this.el.authForm) {
+        this.el.authForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          self._handleAuthSubmit();
+        });
+      }
+      if (this.el.btnCloudSync) {
+        this.el.btnCloudSync.addEventListener('click', function () {
+          NB.sound.playClick();
+          self._handleCloudSync();
+        });
+      }
+      if (this.el.btnCloudLogout) {
+        this.el.btnCloudLogout.addEventListener('click', function () {
+          NB.sound.playClick();
+          self._handleCloudLogout();
+        });
+      }
+
+      // Таблица лидеров
+      if (this.el.btnLeaderboard) {
+        this.el.btnLeaderboard.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          self.hideHeroDescToast();
+          self.openLeaderboard();
+        });
+      }
+      if (this.el.btnLbRefresh) {
+        this.el.btnLbRefresh.addEventListener('click', function () {
+          NB.sound.playClick();
+          self._refreshLeaderboard();
+        });
+      }
+      if (this.el.btnLbClose) {
+        this.el.btnLbClose.addEventListener('click', function () {
+          NB.sound.playClick();
+          self.closeLeaderboard();
+        });
+      }
+      if (this.el.leaderboardScreen) {
+        this.el.leaderboardScreen.addEventListener('click', function (e) {
+          if (e.target === self.el.leaderboardScreen) self.closeLeaderboard();
+        });
+      }
+
       if (this.el.btnContinue) {
         this.el.btnContinue.addEventListener('click', function () {
           NB.sound.init();
@@ -413,6 +512,168 @@
 
     closeShop() {
       if (this.el.shopScreen) this.el.shopScreen.classList.add('hidden');
+    }
+
+    _escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ===== ОБЛАЧНЫЙ ПРОФИЛЬ И ТАБЛИЦА ЛИДЕРОВ =====
+    updateProfileState(user, statusText) {
+      this._cloudUser = user || null;
+      if (this.el.btnProfile) {
+        if (this._cloudUser) {
+          this.el.btnProfile.textContent = '☁️ ' + this._cloudUser.nick;
+          this.el.btnProfile.classList.add('logged-in');
+        } else {
+          this.el.btnProfile.textContent = '👤 Войти';
+          this.el.btnProfile.classList.remove('logged-in');
+        }
+      }
+      if (this.el.profileNickLabel && this._cloudUser) {
+        this.el.profileNickLabel.textContent = '☁️ ' + this._cloudUser.nick;
+      }
+      if (this.el.profileSyncStatus && typeof statusText === 'string' && statusText) {
+        this.el.profileSyncStatus.textContent = statusText;
+      }
+      if (this.el.authScreen && !this.el.authScreen.classList.contains('hidden')) {
+        this._syncAuthModalMode();
+      }
+    }
+
+    _syncAuthModalMode() {
+      const loggedIn = Boolean(this._cloudUser);
+      if (this.el.authForm) this.el.authForm.classList.toggle('hidden', loggedIn);
+      if (this.el.profileView) this.el.profileView.classList.toggle('hidden', !loggedIn);
+      if (this.el.authError) this.el.authError.classList.add('hidden');
+      if (this.el.profileError) this.el.profileError.classList.add('hidden');
+    }
+
+    openAuthModal() {
+      if (!this.el.authScreen) return;
+      this._syncAuthModalMode();
+      this.el.authScreen.classList.remove('hidden');
+      if (!this._cloudUser && this.el.authNick) {
+        this.el.authNick.focus();
+      }
+    }
+
+    closeAuthModal() {
+      if (this.el.authScreen) this.el.authScreen.classList.add('hidden');
+    }
+
+    async _handleAuthSubmit() {
+      if (!this.onLogin) return;
+      const nick = this.el.authNick ? this.el.authNick.value : '';
+      const pin = this.el.authPin ? this.el.authPin.value : '';
+      const errEl = this.el.authError;
+      const btn = this.el.btnAuthSubmit;
+      if (errEl) errEl.classList.add('hidden');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'ПОДКЛЮЧЕНИЕ...';
+      }
+      try {
+        await this.onLogin(nick, pin);
+        NB.sound.playUnlock();
+        if (this.el.authPin) this.el.authPin.value = '';
+        this._syncAuthModalMode();
+      } catch (err) {
+        NB.sound.playEmpty();
+        if (errEl) {
+          errEl.textContent = (err && err.message) || 'Не удалось войти в профиль';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'ВОЙТИ / СОЗДАТЬ';
+        }
+      }
+    }
+
+    async _handleCloudSync() {
+      if (!this.onSyncCloud) return;
+      const btn = this.el.btnCloudSync;
+      const errEl = this.el.profileError;
+      if (errEl) errEl.classList.add('hidden');
+      if (btn) btn.disabled = true;
+      if (this.el.profileSyncStatus) this.el.profileSyncStatus.textContent = 'Синхронизация...';
+      try {
+        await this.onSyncCloud();
+        NB.sound.playUnlock();
+      } catch (err) {
+        NB.sound.playEmpty();
+        if (errEl) {
+          errEl.textContent = (err && err.message) || 'Ошибка синхронизации';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async _handleCloudLogout() {
+      if (!this.onLogout) return;
+      const btn = this.el.btnCloudLogout;
+      if (btn) btn.disabled = true;
+      try {
+        await this.onLogout();
+        this.closeAuthModal();
+      } catch (err) {
+        if (this.el.profileError) {
+          this.el.profileError.textContent = (err && err.message) || 'Не удалось выйти';
+          this.el.profileError.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    openLeaderboard() {
+      if (!this.el.leaderboardScreen) return;
+      this.el.leaderboardScreen.classList.remove('hidden');
+      this._refreshLeaderboard();
+    }
+
+    closeLeaderboard() {
+      if (this.el.leaderboardScreen) this.el.leaderboardScreen.classList.add('hidden');
+    }
+
+    async _refreshLeaderboard() {
+      const list = this.el.leaderboardList;
+      if (!list) return;
+      list.innerHTML = '<div class="lb-empty">Загрузка рейтинга...</div>';
+      if (!this.onLoadLeaderboard) return;
+      try {
+        const rows = await this.onLoadLeaderboard();
+        if (!rows || rows.length === 0) {
+          list.innerHTML = '<div class="lb-empty">Пока нет рекордов — сыграй первый бой!</div>';
+          return;
+        }
+        const myUid = this._cloudUser ? this._cloudUser.uid : '';
+        let html = '';
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i];
+          const rank = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : '#' + (i + 1)));
+          const isMe = myUid && r.uid === myUid;
+          const heroText = r.bestHero ? ' · ' + this._escapeHtml(r.bestHero) : '';
+          html +=
+            '<div class="lb-row' + (isMe ? ' me' : '') + '">' +
+              '<span class="lb-rank">' + rank + '</span>' +
+              '<span class="lb-name">' + this._escapeHtml(r.nick) + '</span>' +
+              '<span class="lb-meta">В' + r.maxWave + heroText + '</span>' +
+              '<span class="lb-score">' + r.highScore + '</span>' +
+            '</div>';
+        }
+        list.innerHTML = html;
+      } catch (err) {
+        list.innerHTML = '<div class="lb-empty">' + this._escapeHtml((err && err.message) || 'Ошибка загрузки рейтинга') + '</div>';
+      }
     }
 
     _formatUpgradeValue(upg, value) {

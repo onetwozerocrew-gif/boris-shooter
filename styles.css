@@ -340,6 +340,181 @@ body.paused .mobile-controls {
   font-weight: 800;
 }
 
+/* ===== ОБЛАЧНЫЙ ПРОФИЛЬ И ТАБЛИЦА ЛИДЕРОВ ===== */
+.btn-profile {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-profile.logged-in {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+}
+
+.auth-card,
+.lb-card {
+  width: 100%;
+  max-width: 500px;
+  background: linear-gradient(180deg, #1d2642 0%, #121728 100%);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  padding: 22px 24px;
+  box-shadow: 0 10px 0 var(--ink), 0 0 36px rgba(56, 189, 248, 0.25);
+}
+
+.auth-fields {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth-field span {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.auth-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 3px solid var(--ink);
+  background: rgba(9, 11, 18, 0.72);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  outline: none;
+}
+
+.auth-field input:focus {
+  border-color: var(--sky);
+}
+
+.auth-error {
+  margin-bottom: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 2px solid #ef4444;
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.auth-actions,
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.auth-actions .comic-btn,
+.profile-actions .comic-btn {
+  flex: 1 1 auto;
+  min-width: 140px;
+  padding: 11px 10px;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+.profile-actions #btn-cloud-sync {
+  flex: 1.35 1 auto;
+  min-width: 185px;
+}
+
+.profile-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 3px solid var(--ink);
+  background: rgba(9, 11, 18, 0.58);
+}
+
+.profile-nick {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 17px;
+  color: #38bdf8;
+}
+
+.profile-status {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4ade80;
+}
+
+.lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 290px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+  padding-right: 4px;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2.5px solid var(--ink);
+  background: rgba(9, 11, 18, 0.55);
+  font-size: 13.5px;
+}
+
+.lb-row.me {
+  border-color: var(--sky);
+  background: rgba(14, 116, 144, 0.35);
+}
+
+.lb-rank {
+  font-weight: 900;
+  text-align: center;
+}
+
+.lb-name {
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.lb-score {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 15px;
+  color: var(--gold);
+}
+
+.lb-empty {
+  padding: 20px 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
 .menu-content {
   width: 100%;
   max-width: 1180px;
@@ -1906,6 +2081,63 @@ body.touch-mode.in-game .mobile-controls {
 
   .gameover-actions .comic-btn {
     padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  /* Компактный профиль и таблица лидеров для горизонтального телефона */
+  .btn-profile {
+    max-width: 105px;
+  }
+
+  .auth-card,
+  .lb-card {
+    max-width: 540px;
+    padding: 12px 16px;
+    border-radius: 18px;
+    transform: scale(var(--menu-scale, 1));
+    transform-origin: center center;
+  }
+
+  .auth-fields {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .auth-field input {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+
+  .auth-actions .comic-btn,
+  .profile-actions .comic-btn {
+    padding: 8px 10px;
+    font-size: 12px;
+    min-width: 100px;
+  }
+
+  .profile-badge {
+    margin-top: 6px;
+    padding: 7px 10px;
+  }
+
+  .profile-nick {
+    font-size: 14px;
+  }
+
+  .lb-list {
+    max-height: 150px;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .lb-row {
+    padding: 5px 9px;
+    gap: 7px;
+    font-size: 11.5px;
+    border-width: 2px;
+  }
+
+  .lb-score {
     font-size: 13px;
   }
 }

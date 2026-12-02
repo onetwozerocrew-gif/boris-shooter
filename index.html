@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Ночной замес — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -34,6 +34,8 @@
         <div class="record-chip coin-chip">🪙 <span id="menu-coins">0</span></div>
       </div>
       <div class="topbar-actions">
+        <button id="btn-leaderboard" type="button" class="comic-btn small btn-leaderboard" title="Таблица лидеров">🏆 Топ</button>
+        <button id="btn-profile" type="button" class="comic-btn small btn-profile" title="Облачный профиль">👤 Войти</button>
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
         <button type="button" class="comic-btn small btn-sound">🔊 Звук: ВКЛ</button>
       </div>
@@ -75,7 +77,7 @@
         <span><b>Сила / ⚡ / R</b> — сила, рывок, перезарядка</span>
       </div>
     </div>
-    <div id="app-version" class="app-version" aria-label="Версия игры">v1.12</div>
+    <div id="app-version" class="app-version" aria-label="Версия игры">v1.13</div>
   </section>
 
   <!-- ИГРОВОЙ HUD -->
@@ -201,6 +203,65 @@
     </div>
   </section>
 
+  <!-- ОБЛАЧНЫЙ ПРОФИЛЬ (НИК + 4-ЗНАЧНЫЙ PIN) -->
+  <section id="auth-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div class="auth-card">
+      <h2 id="auth-title" class="shop-title">☁️ ОБЛАЧНЫЙ ПРОФИЛЬ</h2>
+
+      <!-- Форма входа / создания профиля -->
+      <form id="auth-form" class="auth-form" autocomplete="off">
+        <p class="shop-sub">
+          Придумай <b>Ник</b> и <b>4 цифры PIN</b> — весь прогресс сохранится в облаке и откроется на любом устройстве
+        </p>
+        <div class="auth-fields">
+          <label class="auth-field">
+            <span>НИКНЕЙМ</span>
+            <input id="auth-nick" type="text" maxlength="16" placeholder="Например: Кирилл" required />
+          </label>
+          <label class="auth-field">
+            <span>PIN (4 ЦИФРЫ)</span>
+            <input id="auth-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="1234" required />
+          </label>
+        </div>
+        <div id="auth-error" class="auth-error hidden"></div>
+        <div class="auth-actions">
+          <button id="btn-auth-submit" type="submit" class="comic-btn success">ВОЙТИ / СОЗДАТЬ</button>
+          <button id="btn-auth-close" type="button" class="comic-btn dark">ЗАКРЫТЬ</button>
+        </div>
+      </form>
+
+      <!-- Просмотр вошедшего профиля -->
+      <div id="profile-view" class="profile-view hidden">
+        <div class="profile-badge">
+          <span class="profile-nick" id="profile-nick-label">☁️ Игрок</span>
+          <span class="profile-status" id="profile-sync-status">Синхронизировано</span>
+        </div>
+        <p class="shop-sub">
+          Монеты, прокачка, рекорды, Тёма и текущая волна автоматически синхронизируются с облаком. При выходе локальный прогресс сбрасывается для смены игрока
+        </p>
+        <div id="profile-error" class="auth-error hidden"></div>
+        <div class="profile-actions">
+          <button id="btn-cloud-sync" type="button" class="comic-btn secondary">🔄 СИНХРОНИЗИРОВАТЬ</button>
+          <button id="btn-cloud-logout" type="button" class="comic-btn dark">ВЫЙТИ ИЗ ПРОФИЛЯ</button>
+          <button id="btn-profile-close" type="button" class="comic-btn primary">ГОТОВО</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ТАБЛИЦА ЛИДЕРОВ -->
+  <section id="leaderboard-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div class="lb-card">
+      <div class="shop-header">
+        <h2 class="shop-title">🏆 ТАБЛИЦА ЛИДЕРОВ</h2>
+        <button id="btn-lb-refresh" type="button" class="comic-btn small" title="Обновить рейтинг">🔄</button>
+      </div>
+      <p class="shop-sub">Топ-20 игроков в облаке по лучшему счёту</p>
+      <div id="leaderboard-list" class="lb-list"></div>
+      <button id="btn-lb-close" type="button" class="comic-btn primary shop-close">ЗАКРЫТЬ</button>
+    </div>
+  </section>
+
   <!-- ЭКРАН ПАУЗЫ -->
   <section id="pause-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
     <div class="pause-card">
@@ -287,14 +348,15 @@
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js?v=12"></script>
-  <script src="src/audio.js?v=12"></script>
-  <script src="src/sprites.js?v=12"></script>
-  <script src="src/arena.js?v=12"></script>
-  <script src="src/lighting.js?v=12"></script>
-  <script src="src/entities.js?v=12"></script>
-  <script src="src/game.js?v=12"></script>
-  <script src="src/ui.js?v=12"></script>
-  <script src="src/main.js?v=12"></script>
+  <script src="src/config.js?v=13"></script>
+  <script src="src/audio.js?v=13"></script>
+  <script src="src/sprites.js?v=13"></script>
+  <script src="src/arena.js?v=13"></script>
+  <script src="src/lighting.js?v=13"></script>
+  <script src="src/entities.js?v=13"></script>
+  <script src="src/game.js?v=13"></script>
+  <script src="src/ui.js?v=13"></script>
+  <script src="src/main.js?v=13"></script>
+  <script type="module" src="src/cloud.js?v=13"></script>
 </body>
 </html>

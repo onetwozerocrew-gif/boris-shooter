@@ -1,0 +1,167 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: profiles/{uid}
+// Document ID: Firebase Auth UID владельца
+// Fields (все 9 полей обязательны при create и update):
+//   - nick: string (2..20 символов) — отображаемый ник игрока
+//   - highScore: int (0..10000000) — лучший счёт
+//   - maxWave: int (0..999) — максимальная достигнутая волна
+//   - coins: int (0..10000000) — накопленные монеты
+//   - upgrades: map (ключи только из ['andrey', 'pasha', 'lekha', 'tema'], значения int 0..3)
+//   - heroStats: map (макс. 10 ключей) — статистика по героям
+//   - unlocks: map (ключи ['tema', 'maxWaveCompleted']; tema: bool, maxWaveCompleted: int 0..999)
+//   - savedRun: null | map (макс. 20 ключей) — сохранённый незавершённый забег
+//   - updatedAt: timestamp | int (>= 0) — время последнего обновления
+//
+// Collection: leaderboard/{uid}
+// Document ID: Firebase Auth UID владельца
+// Fields (все 5 полей обязательны при create и update, без PII):
+//   - nick: string (2..20 символов) — отображаемый ник в таблице лидеров
+//   - highScore: int (0..10000000) — рекордный счёт
+//   - maxWave: int (0..999) — максимальная волна
+//   - bestHero: string (0..24 символов) — идентификатор/имя лучшего героя
+//   - updatedAt: timestamp | int (>= 0) — время обновления записи
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Вспомогательные функции
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidTimestampOrInt(val) {
+      return val is timestamp || (val is int && val >= 0);
+    }
+
+    // Проверка отдельного слота улучшения героя (если ключ присутствует)
+    function isValidUpgradeSlot(upgrades, heroKey) {
+      return !(heroKey in upgrades) || isValidIntRange(upgrades[heroKey], 0, 3);
+    }
+
+    function isValidUpgrades(upgrades) {
+      return upgrades is map &&
+        upgrades.keys().hasOnly(['andrey', 'pasha', 'lekha', 'tema']) &&
+        isValidUpgradeSlot(upgrades, 'andrey') &&
+        isValidUpgradeSlot(upgrades, 'pasha') &&
+        isValidUpgradeSlot(upgrades, 'lekha') &&
+        isValidUpgradeSlot(upgrades, 'tema');
+    }
+
+    function isValidUnlocks(unlocks) {
+      return unlocks is map &&
+        unlocks.keys().hasOnly(['tema', 'maxWaveCompleted']) &&
+        unlocks.keys().hasAll(['tema', 'maxWaveCompleted']) &&
+        unlocks.tema is bool &&
+        isValidIntRange(unlocks.maxWaveCompleted, 0, 999);
+    }
+
+    function isValidHeroStats(heroStats) {
+      return heroStats is map && heroStats.size() <= 10;
+    }
+
+    function isValidSavedRun(savedRun) {
+      return savedRun == null || (savedRun is map && savedRun.keys().size() <= 20);
+    }
+
+    // ===============================================================
+    // Валидаторы доменных моделей (вызываются и в create, и в update)
+    // ===============================================================
+
+    function isValidProfile(data) {
+      let allowedFields = [
+        'nick',
+        'highScore',
+        'maxWave',
+        'coins',
+        'upgrades',
+        'heroStats',
+        'unlocks',
+        'savedRun',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        hasRequiredFields(data, allowedFields) &&
+        isValidStringLength(data.nick, 2, 20) &&
+        isValidIntRange(data.highScore, 0, 10000000) &&
+        isValidIntRange(data.maxWave, 0, 999) &&
+        isValidIntRange(data.coins, 0, 10000000) &&
+        isValidUpgrades(data.upgrades) &&
+        isValidHeroStats(data.heroStats) &&
+        isValidUnlocks(data.unlocks) &&
+        isValidSavedRun(data.savedRun) &&
+        isValidTimestampOrInt(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      let allowedFields = [
+        'nick',
+        'highScore',
+        'maxWave',
+        'bestHero',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        hasRequiredFields(data, allowedFields) &&
+        isValidStringLength(data.nick, 2, 20) &&
+        isValidIntRange(data.highScore, 0, 10000000) &&
+        isValidIntRange(data.maxWave, 0, 999) &&
+        isValidStringLength(data.bestHero, 0, 24) &&
+        isValidTimestampOrInt(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Правила доступа к коллекциям
+    // ===============================================================
+
+    // Личный профиль игрока — доступ строго только владельцу
+    match /profiles/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidProfile(request.resource.data);
+      allow update: if isOwner(uid) && isValidProfile(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // Публичная таблица лидеров (чтение без авторизации, изменение только владельцем)
+    match /leaderboard/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && isValidLeaderboardEntry(request.resource.data);
+      allow update: if isOwner(uid) && isValidLeaderboardEntry(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // Запрет доступа ко всем остальным путям по умолчанию
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
