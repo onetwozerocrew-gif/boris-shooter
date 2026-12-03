@@ -8,6 +8,13 @@
     return current + diff * Math.min(1, factor);
   }
 
+  function angleDiff(a, b) {
+    let d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
   // Минимальный квадрат расстояния от точки (px, py) до отрезка (x1, y1)-(x2, y2)
   function distToSegmentSq(px, py, x1, y1, x2, y2) {
     const vx = x2 - x1;
@@ -370,7 +377,58 @@
 
       this.muzzleX = mx;
       this.muzzleY = my;
-      this.muzzleTimer = w.type === 'bow' ? 0 : NB.CONFIG.LIGHTING.muzzleDuration;
+      this.muzzleTimer = (w.type === 'bow' || w.type === 'taser') ? 0 : NB.CONFIG.LIGHTING.muzzleDuration;
+
+      // Мощный электрошокер Шмеля: мгновенный конусный разряд перед героем с микро-оглушением
+      if (w.type === 'taser') {
+        const range = w.range || 220;
+        const halfAngle = w.coneHalfAngle || 0.46;
+        if (game.taserEffects) {
+          game.taserEffects.push(new TaserConeEffect(mx, my, this.angle, range, halfAngle));
+        }
+
+        let hitAny = false;
+        for (let j = 0; j < game.enemies.length; j++) {
+          const e = game.enemies[j];
+          if (e.dead) continue;
+          const edx = e.x - this.x;
+          const edy = e.y - this.y;
+          const dist = Math.hypot(edx, edy);
+          if (dist > range + e.radius) continue;
+
+          const angToEnemy = Math.atan2(edy, edx);
+          const angPad = Math.atan2(e.radius + 6, Math.max(24, dist));
+          if (Math.abs(angleDiff(angToEnemy, this.angle)) <= halfAngle + angPad) {
+            const isCrit = Math.random() < w.critChance;
+            const dmg = Math.round(w.damage * (this.damageScale || 1) * (isCrit ? w.critMult : 1));
+            const ndx = dist > 0.01 ? edx / dist : cos;
+            const ndy = dist > 0.01 ? edy / dist : sin;
+            e.takeDamage(dmg, w.knockback, ndx, ndy, isCrit, game, false);
+            if (!e.dead && w.stunDuration) {
+              e.applyStun(w.stunDuration);
+            }
+            for (let k = 0; k < 5; k++) {
+              const pa = Math.random() * Math.PI * 2;
+              const pspd = 70 + Math.random() * 140;
+              game.spawnParticle(e.x, e.y, Math.cos(pa) * pspd, Math.sin(pa) * pspd, 3, k % 2 === 0 ? '#38bdf8' : '#fde047', 0.2);
+            }
+            hitAny = true;
+          }
+        }
+
+        for (let i = 0; i < (hitAny ? 7 : 5); i++) {
+          const a = this.angle + (Math.random() - 0.5) * (halfAngle * 1.6);
+          const spd = 180 + Math.random() * 240;
+          game.spawnParticle(mx, my, Math.cos(a) * spd, Math.sin(a) * spd, 2.8, i % 2 === 0 ? '#38bdf8' : '#fef08a', 0.16);
+        }
+
+        game.addShake(w.screenShake);
+        NB.sound.playShoot(w.sound);
+        if (!isInf && this.ammo <= 0) {
+          this.startReload();
+        }
+        return;
+      }
 
       for (let i = 0; i < w.pellets; i++) {
         const spreadOffset = (Math.random() - 0.5) * w.spread;
@@ -464,12 +522,13 @@
       }
     }
 
-    takeDamage(amount, fromX, fromY, game, killerKind) {
+    takeDamage(amount, fromX, fromY, game, killerKind, killerIsBoss) {
       if (this.invulnTimer > 0) return false;
       this.hp = Math.max(0, this.hp - amount);
       this.invulnTimer = 0.52;
       if (game && killerKind) {
         game.lastKillerKind = killerKind;
+        game.lastKillerIsBoss = Boolean(killerIsBoss);
       }
 
       const dx = this.x - fromX;
@@ -626,26 +685,47 @@
 
       if (this.kind === 'fireman') {
         const fCfg = NB.CONFIG.FIREMAN;
-        const enc = Math.max(1, Math.floor(wave / fCfg.bossWaveInterval));
-        this.radius = fCfg.bossRadius;
-        this.maxHp = Math.round(fCfg.bossBaseHp + (enc - 1) * fCfg.bossHpPerEncounter);
-        this.speed = Math.min(255, fCfg.bossBaseSpeed + (enc - 1) * 12);
-        this.damage = fCfg.bossContactDamage;
-        this.fireballDamage = fCfg.bossFireballDamage;
-        this.scoreValue = fCfg.bossScore;
-        this.fireCooldown = 1.1;
+        if (this.isBoss) {
+          const enc = Math.max(1, Math.floor((wave - 28) / 28) + 1);
+          this.radius = fCfg.bossRadius;
+          this.maxHp = Math.round(fCfg.bossBaseHp + (enc - 1) * fCfg.bossHpPerEncounter);
+          this.speed = Math.min(255, fCfg.bossBaseSpeed + (enc - 1) * 12);
+          this.damage = fCfg.bossContactDamage;
+          this.fireballDamage = fCfg.bossFireballDamage;
+          this.scoreValue = fCfg.bossScore;
+          this.fireCooldown = 1.1;
+        } else {
+          this.radius = fCfg.radius || 17;
+          this.maxHp = Math.round(fCfg.baseHp + Math.max(0, wave - fCfg.minWave) * fCfg.hpPerWave);
+          this.speed = Math.min(fCfg.maxSpeed, fCfg.baseSpeed + Math.max(0, wave - fCfg.minWave) * fCfg.speedPerWave + Math.random() * 14);
+          this.damage = fCfg.contactDamage;
+          this.fireballDamage = fCfg.fireballDamage;
+          this.scoreValue = fCfg.score;
+          this.fireCooldown = 1.4 + Math.random() * 0.8;
+        }
         this.strafeFlipTimer = 1.6;
       } else if (this.kind === 'machinist') {
         const mCfg = NB.CONFIG.MACHINIST;
-        const enc = Math.max(1, Math.floor(wave / mCfg.bossWaveInterval));
-        this.radius = mCfg.bossRadius;
-        this.maxHp = Math.round(mCfg.bossBaseHp + (enc - 1) * mCfg.bossHpPerEncounter);
-        this.speed = Math.min(110, mCfg.bossBaseSpeed + (enc - 1) * 5);
-        this.damage = mCfg.bossMeleeDamage;
-        this.trainDamage = mCfg.bossTrainDamage;
-        this.trainSpeed = mCfg.bossTrainSpeed;
-        this.scoreValue = mCfg.bossScore;
-        this.trainCooldown = 2.6;
+        if (this.isBoss) {
+          const enc = Math.max(1, Math.floor((wave - 21) / 28) + 1);
+          this.radius = mCfg.bossRadius;
+          this.maxHp = Math.round(mCfg.bossBaseHp + (enc - 1) * mCfg.bossHpPerEncounter);
+          this.speed = Math.min(115, mCfg.bossBaseSpeed + (enc - 1) * 5);
+          this.damage = mCfg.bossMeleeDamage;
+          this.trainDamage = mCfg.bossTrainDamage;
+          this.trainSpeed = mCfg.bossTrainSpeed;
+          this.scoreValue = mCfg.bossScore;
+          this.trainCooldown = 2.6;
+        } else {
+          this.radius = mCfg.radius || 27;
+          this.maxHp = Math.round(mCfg.baseHp + Math.max(0, wave - mCfg.minWave) * mCfg.hpPerWave);
+          this.speed = Math.min(mCfg.maxSpeed, mCfg.baseSpeed + Math.max(0, wave - mCfg.minWave) * mCfg.speedPerWave + Math.random() * 10);
+          this.damage = mCfg.meleeDamage;
+          this.trainDamage = mCfg.ramDamage;
+          this.trainSpeed = mCfg.ramSpeed;
+          this.scoreValue = mCfg.score;
+          this.trainCooldown = 2.8 + Math.random() * 1.4;
+        }
         this.trainDirX = 1;
         this.trainDirY = 0;
         this.trainHitPlayer = false;
@@ -654,26 +734,27 @@
         const zCfg = NB.CONFIG.ZOMBOTKIN;
         this.radius = this.isBoss ? zCfg.bossRadius : zCfg.radius;
         if (this.isBoss) {
-          const enc = Math.max(1, Math.floor(wave / 6));
+          const enc = Math.max(1, Math.floor((wave - 14) / 28) + 1);
           this.maxHp = Math.round(zCfg.bossBaseHp + (enc - 1) * zCfg.bossHpPerEncounter);
           this.speed = Math.min(185, zCfg.bossBaseSpeed + (enc - 1) * 10);
           this.damage = zCfg.contactDamage + 4;
           this.spitDamage = zCfg.bossSpitDamage;
           this.scoreValue = zCfg.bossScore;
         } else {
-          this.maxHp = Math.round(zCfg.baseHp + (wave - 1) * zCfg.hpPerWave);
-          this.speed = Math.min(zCfg.maxSpeed, zCfg.baseSpeed + (wave - 1) * zCfg.speedPerWave + Math.random() * 12);
+          this.maxHp = Math.round(zCfg.baseHp + Math.max(0, wave - zCfg.minWave) * zCfg.hpPerWave);
+          this.speed = Math.min(zCfg.maxSpeed, zCfg.baseSpeed + Math.max(0, wave - zCfg.minWave) * zCfg.speedPerWave + Math.random() * 12);
           this.damage = zCfg.contactDamage;
           this.spitDamage = zCfg.spitDamage;
           this.scoreValue = zCfg.score;
         }
         this.spitCooldown = 1.0 + Math.random() * 0.9;
         this.spitShotCount = 0;
+        this.auraTickTimer = 0.5;
       } else {
         const cfg = NB.CONFIG.ENEMY;
         this.radius = this.isBoss ? cfg.bossRadius : cfg.radius;
         if (this.isBoss) {
-          const enc = Math.max(1, Math.floor((wave - 3) / 6) + 1);
+          const enc = Math.max(1, Math.floor((wave - 7) / 28) + 1);
           this.maxHp = Math.round(cfg.bossBaseHp + (enc - 1) * cfg.bossHpPerEncounter);
           this.speed = Math.min(230, cfg.bossBaseSpeed + (enc - 1) * 12);
           this.damage = Math.round(cfg.bossDamage + (enc - 1) * 3);
@@ -706,7 +787,16 @@
       this.punchSide = Math.random() < 0.5 ? 0 : 1;
       this.strafeSign = Math.random() < 0.5 ? 1 : -1;
       this.fearTimer = 0;
+      this.stunTimer = 0;
       this.dead = false;
+    }
+
+    applyStun(duration) {
+      if (this.dead) return;
+      // Босса Товарняка невозможно оглушить во время разбега
+      if (this.kind === 'machinist' && this.isBoss && this.state === 'train_charge') return;
+      const dur = this.isBoss ? duration * 0.35 : duration;
+      this.stunTimer = Math.max(this.stunTimer, dur);
     }
 
     applyFear(duration, game) {
@@ -748,6 +838,21 @@
       if (this.lungeCooldown > 0) this.lungeCooldown -= dt;
       if (this.attackCooldown > 0) this.attackCooldown -= dt;
       if (this.punchAnim > 0) this.punchAnim = Math.max(0, this.punchAnim - dt * 4.2);
+
+      // Микро-оглушение от шокера Шмеля или светового импульса Некто
+      if (this.stunTimer > 0) {
+        this.stunTimer = Math.max(0, this.stunTimer - dt);
+        this.x += this.knockVx * dt * 0.65;
+        this.y += this.knockVy * dt * 0.65;
+        const dampStun = Math.exp(-9 * dt);
+        this.knockVx *= dampStun;
+        this.knockVy *= dampStun;
+        arena.resolveCircle(this);
+        if (Math.random() < 0.35) {
+          game.spawnParticle(this.x + (Math.random() - 0.5) * 18, this.y - this.radius * 0.6, (Math.random() - 0.5) * 40, -30, 2.5, '#38bdf8', 0.16);
+        }
+        return;
+      }
 
       const dx = player.x - this.x;
       const dy = player.y - this.y;
@@ -882,7 +987,7 @@
         this.punchAnim = 1;
         this.attackCooldown = this.isBoss ? 0.62 : cfg.attackCooldown;
 
-        if (player.takeDamage(this.damage, this.x, this.y, game, this.kind)) {
+        if (player.takeDamage(this.damage, this.x, this.y, game, this.kind, this.isBoss)) {
           game.spawnText(
             (this.x + player.x) / 2,
             (this.y + player.y) / 2 - 18,
@@ -905,22 +1010,26 @@
 
       this.angle = lerpAngle(this.angle, Math.atan2(dy, dx), dt * 13);
 
-      // Лёгкие огненные искры за шустрым Пожарником
-      if (Math.random() < 0.35) {
+      // Лёгкие огненные искры (у босса Пепелища также остаётся удушливый тёмный дым)
+      if (Math.random() < (this.isBoss ? 0.55 : 0.25)) {
+        const isSmoke = this.isBoss && Math.random() < 0.48;
         game.spawnParticle(
           this.x + (Math.random() - 0.5) * 14,
           this.y + (Math.random() - 0.5) * 14,
-          (Math.random() - 0.5) * 50,
-          -35 - Math.random() * 40,
-          3.2,
-          Math.random() < 0.5 ? '#f97316' : '#fde047',
-          0.22
+          (Math.random() - 0.5) * 45,
+          -35 - Math.random() * 45,
+          isSmoke ? (6 + Math.random() * 4) : 3.2,
+          isSmoke ? '#475569' : (Math.random() < 0.5 ? '#f97316' : '#fde047'),
+          isSmoke ? 0.45 : 0.22
         );
       }
 
+      const prefDist = this.isBoss ? fCfg.bossPreferredDist : fCfg.preferredDist;
+      const fireRange = this.isBoss ? fCfg.bossFireRange : fCfg.fireRange;
+      const spitCd = this.isBoss ? fCfg.bossSpitCooldown : fCfg.spitCooldown;
+
       if (this.state === 'fire_windup') {
         this.stateTimer -= dt;
-        // Во время короткого замаха продолжает чуть смещаться вбок
         const sx = -ny * this.strafeSign * this.speed * 0.45;
         const sy = nx * this.strafeSign * this.speed * 0.45;
         this.x += (sx + this.knockVx * 0.4) * dt;
@@ -930,14 +1039,13 @@
         if (this.stateTimer <= 0) {
           this._fireFireballs(player, game);
           this.state = 'chase';
-          this.fireCooldown = fCfg.bossSpitCooldown;
+          this.fireCooldown = spitCd;
           this.strafeSign = -this.strafeSign;
         }
       } else {
-        // Быстрое маневрирование: на дальняке сближается зигзагом, на средней — шустро кружит, в упор — отскакивает
         let mvX = 0;
         let mvY = 0;
-        if (dist > fCfg.bossPreferredDist + 55) {
+        if (dist > prefDist + 55) {
           mvX = nx * 0.85 + (-ny * this.strafeSign) * 0.52;
           mvY = ny * 0.85 + (nx * this.strafeSign) * 0.52;
         } else if (dist < 115) {
@@ -952,10 +1060,12 @@
         this.y += ((mvY / mLen) * this.speed + this.knockVy) * dt;
         this.walkTime += dt * 1.55;
 
-        if (dist <= fCfg.bossFireRange && this.fireCooldown <= 0) {
+        if (dist <= fireRange && this.fireCooldown <= 0) {
           this.state = 'fire_windup';
-          this.stateTimer = 0.36;
-          game.spawnText(this.x, this.y - this.radius - 16, '🔥 ПОДЖОГ!', '#fde047', 18);
+          this.stateTimer = this.isBoss ? 0.36 : 0.42;
+          if (this.isBoss) {
+            game.spawnText(this.x, this.y - this.radius - 16, '🔥 ПЕПЕЛИЩЕ!', '#fde047', 18);
+          }
         }
       }
 
@@ -964,7 +1074,6 @@
       this.knockVy *= damp;
       arena.resolveCircle(this);
 
-      // Обход укрытий
       const moved = Math.hypot(this.x - prevX, this.y - prevY);
       if (moved < this.speed * dt * 0.3) {
         this.strafeSign = -this.strafeSign;
@@ -973,12 +1082,11 @@
         arena.resolveCircle(this);
       }
 
-      // Контактный урон + поджог в упор
       const hitDist = Math.hypot(player.x - this.x, player.y - this.y);
       if (hitDist <= this.radius + player.radius + 6 && this.attackCooldown <= 0) {
         this.attackCooldown = 0.8;
-        if (player.takeDamage(this.damage, this.x, this.y, game, 'fireman')) {
-          player.ignite(fCfg.bossBurnTicks, fCfg.bossBurnDamage);
+        if (player.takeDamage(this.damage, this.x, this.y, game, 'fireman', this.isBoss)) {
+          player.ignite(this.isBoss ? fCfg.bossBurnTicks : 2, fCfg.bossBurnDamage);
           game.spawnText((this.x + player.x) / 2, (this.y + player.y) / 2 - 18, '🔥 ОЖОГ!', '#f97316', 20);
         }
       }
@@ -991,10 +1099,11 @@
       const startY = this.y + Math.sin(baseAngle) * (this.radius + 6);
 
       NB.sound.playFireBreath();
-      game.addShake(6.5);
+      if (this.isBoss) game.addShake(6.5);
 
-      const count = fCfg.bossFireballCount;
-      const spread = fCfg.bossFireballCone;
+      const count = this.isBoss ? fCfg.bossFireballCount : (fCfg.fireballCount || 2);
+      const spread = this.isBoss ? fCfg.bossFireballCone : (fCfg.fireballCone || 0.28);
+      const speed = this.isBoss ? fCfg.bossFireballSpeed : (fCfg.fireballSpeed || 450);
       for (let i = 0; i < count; i++) {
         const offset = count > 1 ? ((i / (count - 1)) - 0.5) * spread : 0;
         const a = baseAngle + offset;
@@ -1002,13 +1111,15 @@
           startX,
           startY,
           a,
-          fCfg.bossFireballSpeed,
+          speed,
           this.fireballDamage,
-          10
+          this.isBoss ? 10 : 8,
+          this.isBoss,
+          this.isBoss
         ));
       }
 
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < (this.isBoss ? 9 : 5); i++) {
         const a = baseAngle + (Math.random() - 0.5) * 1.1;
         const spd = 90 + Math.random() * 170;
         game.spawnParticle(startX, startY, Math.cos(a) * spd, Math.sin(a) * spd, 4, i % 2 === 0 ? '#fde047' : '#ef4444', 0.24);
@@ -1025,34 +1136,39 @@
         this.y += (ny * this.speed + this.knockVy) * dt;
         this.walkTime += dt * 0.72;
 
-        // Время сделать глоток из бутылки и вызвать поезд!
-        if (this.trainCooldown <= 0 && dist > 115) {
+        // Время разбега / вызова поезда!
+        if (this.trainCooldown <= 0 && dist > 115 && (this.isBoss || dist < 440)) {
           this.state = 'drink';
-          this.stateTimer = mCfg.bossDrinkDuration;
+          this.stateTimer = this.isBoss ? mCfg.bossDrinkDuration : (mCfg.ramWindup || 0.65);
           this.trainDirX = nx;
           this.trainDirY = ny;
           this.angle = Math.atan2(ny, nx);
-          NB.sound.playDrink();
-          game.spawnText(this.x, this.y - this.radius - 16, '🍺 ГЛОТОК...', '#fb923c', 20);
+          if (this.isBoss) {
+            NB.sound.playDrink();
+            game.spawnText(this.x, this.y - this.radius - 16, '🚂 РАЗГОН...', '#fb923c', 20);
+          } else {
+            game.spawnText(this.x, this.y - this.radius - 14, '🚂 ТУ-ТУ!', '#fb923c', 17);
+          }
         }
       } else if (this.state === 'drink') {
         this.stateTimer -= dt;
-        // Пока пьёт из бутылки — наводится на игрока и телеграфирует направление поезда
         this.trainDirX = nx;
         this.trainDirY = ny;
         this.angle = lerpAngle(this.angle, Math.atan2(ny, nx), dt * 9);
-        this.x += this.knockVx * dt * 0.25;
-        this.y += this.knockVy * dt * 0.25;
+        this.x += this.knockVx * dt * (this.isBoss ? 0.25 : 0.45);
+        this.y += this.knockVy * dt * (this.isBoss ? 0.25 : 0.45);
 
         if (this.stateTimer <= 0) {
           this.state = 'train_charge';
-          this.stateTimer = mCfg.bossTrainDuration;
+          this.stateTimer = this.isBoss ? mCfg.bossTrainDuration : (mCfg.ramDuration || 0.72);
           this.trainHitPlayer = false;
           this.smokeTimer = 0;
           this.angle = Math.atan2(this.trainDirY, this.trainDirX);
           NB.sound.playTrainHorn();
-          game.addShake(11);
-          game.spawnText(this.x, this.y - this.radius - 20, '🚂 ТУ-ТУУУ!!', '#fde047', 23);
+          if (this.isBoss) {
+            game.addShake(11);
+            game.spawnText(this.x, this.y - this.radius - 20, '🚂 ТОВАРНЯК!!', '#fde047', 23);
+          }
         }
       } else if (this.state === 'train_charge') {
         this.stateTimer -= dt;
@@ -1063,51 +1179,55 @@
         // Клубы пара и искры из трубы локомотива
         this.smokeTimer -= dt;
         if (this.smokeTimer <= 0) {
-          this.smokeTimer = 0.045;
-          const backX = this.x - this.trainDirX * 26;
-          const backY = this.y - this.trainDirY * 26;
+          this.smokeTimer = this.isBoss ? 0.045 : 0.08;
+          const backX = this.x - this.trainDirX * (this.isBoss ? 26 : 18);
+          const backY = this.y - this.trainDirY * (this.isBoss ? 26 : 18);
           game.spawnParticle(
             backX + (Math.random() - 0.5) * 14,
             backY + (Math.random() - 0.5) * 14,
             -this.trainDirX * 65 + (Math.random() - 0.5) * 50,
             -this.trainDirY * 65 + (Math.random() - 0.5) * 50,
-            9 + Math.random() * 5,
+            this.isBoss ? (9 + Math.random() * 5) : 6,
             Math.random() < 0.28 ? '#fb923c' : '#cbd5e1',
-            0.42
+            0.38
           );
         }
 
-        // Проверяем столкновение поезда с игроком (по длинному корпусу локомотива)
+        // Проверяем столкновение с игроком
         if (!this.trainHitPlayer) {
-          const noseX = this.x + this.trainDirX * 56;
-          const noseY = this.y + this.trainDirY * 56;
-          const tailX = this.x - this.trainDirX * 52;
-          const tailY = this.y - this.trainDirY * 52;
-          const hitR = 34 + player.radius;
+          const halfLen = this.isBoss ? 54 : 30;
+          const noseX = this.x + this.trainDirX * halfLen;
+          const noseY = this.y + this.trainDirY * halfLen;
+          const tailX = this.x - this.trainDirX * halfLen;
+          const tailY = this.y - this.trainDirY * halfLen;
+          const hitR = (this.isBoss ? 34 : 22) + player.radius;
           if (distToSegmentSq(player.x, player.y, tailX, tailY, noseX, noseY) <= hitR * hitR) {
-            if (player.takeDamage(this.trainDamage, this.x, this.y, game, 'machinist')) {
+            if (player.takeDamage(this.trainDamage, this.x, this.y, game, 'machinist', this.isBoss)) {
               this.trainHitPlayer = true;
-              // Мощный отброс в сторону от рельсов
               const perpX = -this.trainDirY;
               const perpY = this.trainDirX;
               const side = ((player.x - this.x) * perpX + (player.y - this.y) * perpY) >= 0 ? 1 : -1;
-              player.knockVx = this.trainDirX * 360 + perpX * side * 340;
-              player.knockVy = this.trainDirY * 360 + perpY * side * 340;
-              game.addShake(16);
-              game.spawnText(player.x, player.y - 36, '🚂 ПЕРЕЕХАЛ!', '#ef4444', 24);
+              const pushScale = this.isBoss ? 1 : 0.6;
+              player.knockVx = (this.trainDirX * 360 + perpX * side * 340) * pushScale;
+              player.knockVy = (this.trainDirY * 360 + perpY * side * 340) * pushScale;
+              game.addShake(this.isBoss ? 16 : 9);
+              game.spawnText(player.x, player.y - 36, this.isBoss ? '🚂 ПЕРЕЕХАЛ!' : '🚂 ТАРАН!', '#ef4444', this.isBoss ? 24 : 19);
             }
           }
         }
 
-        // Поезд идёт напролом и тормозит, когда кончается таймер или упирается в стены арены
-        const pad = arena.wall + 56;
-        const hitWall = this.x <= pad || this.x >= arena.width - pad || this.y <= pad || this.y >= arena.height - pad;
+        // Босс Товарняк идёт напролом до стен; обычный Машинист тормозит также об препятствия
+        const pad = arena.wall + (this.isBoss ? 56 : 36);
+        let hitWall = this.x <= pad || this.x >= arena.width - pad || this.y <= pad || this.y >= arena.height - pad;
+        if (!this.isBoss && !hitWall && arena.hitTestPoint(this.x + this.trainDirX * 18, this.y + this.trainDirY * 18, this.radius * 0.65)) {
+          hitWall = true;
+        }
         if (hitWall) {
           this.x = Math.max(pad, Math.min(arena.width - pad, this.x));
           this.y = Math.max(pad, Math.min(arena.height - pad, this.y));
-          game.addShake(14);
-          game.spawnText(this.x, this.y - 44, 'БАБАХ!', '#fb923c', 22);
-          for (let i = 0; i < 12; i++) {
+          game.addShake(this.isBoss ? 14 : 6);
+          if (this.isBoss) game.spawnText(this.x, this.y - 44, 'БАБАХ!', '#fb923c', 22);
+          for (let i = 0; i < (this.isBoss ? 12 : 6); i++) {
             const a = Math.random() * Math.PI * 2;
             const spd = 80 + Math.random() * 190;
             game.spawnParticle(this.x, this.y, Math.cos(a) * spd, Math.sin(a) * spd, 5, i % 2 === 0 ? '#f97316' : '#e2e8f0', 0.35);
@@ -1116,8 +1236,8 @@
 
         if (this.stateTimer <= 0 || hitWall) {
           this.state = 'train_recover';
-          this.stateTimer = 0.55;
-          this.trainCooldown = mCfg.bossTrainCooldown;
+          this.stateTimer = this.isBoss ? 0.55 : 0.45;
+          this.trainCooldown = this.isBoss ? mCfg.bossTrainCooldown : (mCfg.ramCooldown || 4.6);
           arena.resolveCircle(this);
         }
         return;
@@ -1135,7 +1255,6 @@
       this.knockVy *= damp;
       arena.resolveCircle(this);
 
-      // Обход препятствий при медленной ходьбе
       if (this.state === 'chase') {
         const moved = Math.hypot(this.x - prevX, this.y - prevY);
         if (moved < this.speed * dt * 0.35) {
@@ -1145,20 +1264,19 @@
         }
       }
 
-      // Сокрушительный удар в ближнем бою (42 урона)
       const hitDist = Math.hypot(player.x - this.x, player.y - this.y);
       if (hitDist <= this.radius + player.radius + 10 && this.attackCooldown <= 0 && this.state !== 'drink') {
         this.punchSide = this.punchSide === 0 ? 1 : 0;
         this.punchAnim = 1;
         this.attackCooldown = 0.95;
-        if (player.takeDamage(this.damage, this.x, this.y, game, 'machinist')) {
-          game.addShake(13);
+        if (player.takeDamage(this.damage, this.x, this.y, game, 'machinist', this.isBoss)) {
+          game.addShake(this.isBoss ? 13 : 7);
           game.spawnText(
             (this.x + player.x) / 2,
             (this.y + player.y) / 2 - 20,
-            'ТЯЖЁЛЫЙ УДАР!',
+            this.isBoss ? 'ТЯЖЁЛЫЙ УДАР!' : 'УДАР!',
             '#fb923c',
-            21
+            this.isBoss ? 21 : 17
           );
         }
       }
@@ -1214,11 +1332,36 @@
         }
       }
 
+      // Непрерывная ядовитая аура босса «Смрад» — отравляет воздух вокруг него
+      if (this.isBoss) {
+        if (Math.random() < 0.38) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 18 + Math.random() * ((zCfg.bossAuraRadius || 118) - 24);
+          game.spawnParticle(
+            this.x + Math.cos(a) * r,
+            this.y + Math.sin(a) * r,
+            (Math.random() - 0.5) * 24,
+            -25 - Math.random() * 25,
+            4.2,
+            Math.random() < 0.5 ? '#a3e635' : '#facc15',
+            0.34
+          );
+        }
+        this.auraTickTimer -= dt;
+        const auraDist = Math.hypot(player.x - this.x, player.y - this.y);
+        if (auraDist <= (zCfg.bossAuraRadius || 118) + player.radius * 0.5 && this.auraTickTimer <= 0) {
+          this.auraTickTimer = 0.85;
+          if (player.dashTimer <= 0 && player.takeDamage(zCfg.bossAuraDamage || 9, this.x, this.y, game, 'zombotkin', true)) {
+            game.spawnText(player.x, player.y - 32, '☠ СМРАД!', '#a3e635', 18);
+          }
+        }
+      }
+
       // Контактный урон в упор
       const hitDist = Math.hypot(player.x - this.x, player.y - this.y);
       if (hitDist <= this.radius + player.radius + 6 && this.attackCooldown <= 0) {
         this.attackCooldown = 0.85;
-        if (player.takeDamage(this.damage, this.x, this.y, game, 'zombotkin')) {
+        if (player.takeDamage(this.damage, this.x, this.y, game, 'zombotkin', this.isBoss)) {
           game.spawnText((this.x + player.x) / 2, (this.y + player.y) / 2 - 18, 'КУСЬ!', '#a3e635', 19);
         }
       }
@@ -1234,7 +1377,7 @@
       this.spitShotCount += 1;
 
       if (this.isBoss) {
-        // Босс-Зомботькин плюётся веером из 5 жёлтых сгустков и оставляет ядовитые лужи
+        // Босс «Смрад» плюётся веером из 5 жёлтых сгустков и оставляет ядовитые лужи
         const count = 5;
         const spread = 0.72;
         const dropsPuddle = this.spitShotCount % 2 === 1;
@@ -1248,7 +1391,8 @@
             zCfg.spitSpeed * 1.08,
             this.spitDamage,
             10,
-            dropsPuddle && (i === 1 || i === 2 || i === 3)
+            dropsPuddle && (i === 1 || i === 2 || i === 3),
+            true
           ));
         }
       } else {
@@ -1259,6 +1403,7 @@
           zCfg.spitSpeed,
           this.spitDamage,
           8,
+          false,
           false
         ));
       }
@@ -1274,8 +1419,9 @@
       this.hp -= dmg;
       this.hitFlash = 0.1;
 
+      // Босс Товарняк абсолютно невосприимчив к отбрасыванию во время разбега поездом!
       const kbScale = this.kind === 'machinist'
-        ? (this.state === 'train_charge' ? 0.04 : 0.2)
+        ? (this.state === 'train_charge' ? (this.isBoss ? 0 : 0.15) : (this.isBoss ? 0.2 : 0.65))
         : (this.isBoss ? 0.32 : 1.0);
       this.knockVx += dirX * knockback * kbScale;
       this.knockVy += dirY * knockback * kbScale;
@@ -1686,7 +1832,7 @@
 
   // ===== ЖЁЛТЫЙ ПЛЕВОК ЗОМБОТЬКИНА И ТОКСИЧНАЯ ЛУЖА БОССА =====
   class SpitProjectile {
-    constructor(x, y, angle, speed, damage, radius, dropsPuddle) {
+    constructor(x, y, angle, speed, damage, radius, dropsPuddle, isBossSource) {
       this.x = x;
       this.y = y;
       this.prevX = x;
@@ -1697,6 +1843,7 @@
       this.damage = damage;
       this.radius = radius || 8;
       this.dropsPuddle = Boolean(dropsPuddle);
+      this.isBossSource = Boolean(isBossSource);
       this.life = 1.45;
       this.dead = false;
     }
@@ -1738,7 +1885,7 @@
       const hitR = player.radius + this.radius;
       if (distToSegmentSq(player.x, player.y, this.prevX, this.prevY, this.x, this.y) <= hitR * hitR) {
         this.dead = true;
-        if (player.takeDamage(this.damage, this.prevX, this.prevY, game, 'zombotkin')) {
+        if (player.takeDamage(this.damage, this.prevX, this.prevY, game, 'zombotkin', this.isBossSource)) {
           game.spawnText(player.x, player.y - 34, 'ФУ!!', '#fde047', 19);
         }
         this._splash(this.x, this.y, game, this.dropsPuddle);
@@ -1784,16 +1931,16 @@
       if (player.dashTimer > 0) return;
       const dist = Math.hypot(player.x - this.x, player.y - this.y);
       if (dist <= this.radius + player.radius * 0.45) {
-        if (player.takeDamage(NB.CONFIG.ZOMBOTKIN.bossPuddleDamage, this.x, this.y, game, 'zombotkin')) {
+        if (player.takeDamage(NB.CONFIG.ZOMBOTKIN.bossPuddleDamage, this.x, this.y, game, 'zombotkin', true)) {
           NB.sound.playAcidSplash();
         }
       }
     }
   }
 
-  // ===== ОГНЕННЫЙ ШАР И ОЧАГ ПЛАМЕНИ БОССА-ПОЖАРНИКА =====
+  // ===== ОГНЕННЫЙ ШАР И ОЧАГ ПЛАМЕНИ ВЫГОРЕВШЕГО / БОССА «ПЕПЕЛИЩЕ» =====
   class FireballProjectile {
-    constructor(x, y, angle, speed, damage, radius) {
+    constructor(x, y, angle, speed, damage, radius, dropsFireZone, isBossSource) {
       this.x = x;
       this.y = y;
       this.prevX = x;
@@ -1803,7 +1950,9 @@
       this.vy = Math.sin(angle) * speed;
       this.damage = damage;
       this.radius = radius || 10;
-      this.life = 0.92;
+      this.dropsFireZone = dropsFireZone !== false;
+      this.isBossSource = Boolean(isBossSource);
+      this.life = this.isBossSource ? 0.92 : 0.78;
       this.dead = false;
     }
 
@@ -1853,9 +2002,9 @@
       if (distToSegmentSq(player.x, player.y, this.prevX, this.prevY, this.x, this.y) <= hitR * hitR) {
         this.dead = true;
         const fCfg = NB.CONFIG.FIREMAN;
-        if (player.takeDamage(this.damage, this.prevX, this.prevY, game, 'fireman')) {
-          player.ignite(fCfg.bossBurnTicks, fCfg.bossBurnDamage);
-          game.spawnText(player.x, player.y - 34, '🔥 ПОДЖОГ!', '#f97316', 20);
+        if (player.takeDamage(this.damage, this.prevX, this.prevY, game, 'fireman', this.isBossSource)) {
+          player.ignite(this.isBossSource ? fCfg.bossBurnTicks : 2, fCfg.bossBurnDamage);
+          game.spawnText(player.x, player.y - 34, '🔥 ОЖОГ!', '#f97316', 20);
         }
         this._igniteImpact(this.x, this.y, game);
         return;
@@ -1869,12 +2018,12 @@
     }
 
     _igniteImpact(x, y, game) {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < (this.dropsFireZone ? 10 : 6); i++) {
         const a = Math.random() * Math.PI * 2;
         const spd = 70 + Math.random() * 160;
         game.spawnParticle(x, y, Math.cos(a) * spd, Math.sin(a) * spd, 4 + Math.random() * 3, i % 2 === 0 ? '#ef4444' : '#fde047', 0.3);
       }
-      if (game.fireZones) {
+      if (this.dropsFireZone && game.fireZones) {
         // Не дублируем очаг слишком плотно в одной и той же точке
         for (let i = 0; i < game.fireZones.length; i++) {
           const fz = game.fireZones[i];
@@ -1911,17 +2060,18 @@
         return;
       }
 
-      if (Math.random() < 0.22) {
+      if (Math.random() < 0.28) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.random() * this.radius * 0.78;
+        const isSmoke = Math.random() < 0.32;
         game.spawnParticle(
           this.x + Math.cos(a) * r,
           this.y + Math.sin(a) * r,
           (Math.random() - 0.5) * 28,
           -45 - Math.random() * 45,
-          3.2 + Math.random() * 2,
-          Math.random() < 0.5 ? '#fde047' : '#f97316',
-          0.26
+          isSmoke ? (5.5 + Math.random() * 3) : (3.2 + Math.random() * 2),
+          isSmoke ? '#334155' : (Math.random() < 0.5 ? '#fde047' : '#f97316'),
+          isSmoke ? 0.42 : 0.26
         );
       }
 
@@ -1929,7 +2079,7 @@
       const dist = Math.hypot(player.x - this.x, player.y - this.y);
       if (dist <= this.radius + player.radius * 0.42) {
         const fCfg = NB.CONFIG.FIREMAN;
-        if (player.takeDamage(fCfg.bossFireZoneDamage, this.x, this.y, game, 'fireman')) {
+        if (player.takeDamage(fCfg.bossFireZoneDamage, this.x, this.y, game, 'fireman', true)) {
           player.ignite(2, fCfg.bossBurnDamage);
         }
       }
@@ -2098,6 +2248,184 @@
     }
   }
 
+  // ===== КОНУСНЫЙ РАЗРЯД ШОКЕРА (ШМЕЛЬ) =====
+  class TaserConeEffect {
+    constructor(x, y, angle, range, halfAngle) {
+      this.x = x;
+      this.y = y;
+      this.angle = angle;
+      this.range = range || 220;
+      this.halfAngle = halfAngle || 0.46;
+      this.maxLife = 0.16;
+      this.life = 0.16;
+      this.dead = false;
+      this.bolts = [];
+
+      const count = 5;
+      for (let b = 0; b < count; b++) {
+        const pts = [];
+        const baseA = ((b / (count - 1)) - 0.5) * (this.halfAngle * 1.7);
+        const segs = 4;
+        for (let s = 1; s <= segs; s++) {
+          const r = (s / segs) * this.range;
+          const jitterA = baseA + (Math.random() - 0.5) * 0.22;
+          pts.push({
+            x: Math.cos(jitterA) * r,
+            y: Math.sin(jitterA) * r
+          });
+        }
+        this.bolts.push(pts);
+      }
+    }
+
+    update(dt) {
+      this.life -= dt;
+      if (this.life <= 0) this.dead = true;
+    }
+  }
+
+  // ===== РОЙ ДРОНОВ-ШМЕЛЕЙ (БАРЬЕР ОТ СНАРЯДОВ + УРОН В БЛИЖНЕМ БОЮ) =====
+  class DroneSwarm {
+    constructor(player, ultCfg, dmgScale) {
+      this.x = player.x;
+      this.y = player.y;
+      this.droneCount = (ultCfg && ultCfg.droneCount) || 6;
+      this.barrierRadius = (ultCfg && ultCfg.barrierRadius) || 92;
+      this.damage = Math.round(((ultCfg && ultCfg.droneDamage) || 28) * (dmgScale || 1));
+      this.orbitAngle = 0;
+      this.zapTimer = 0.08;
+      this.dead = false;
+    }
+
+    update(dt, player, game) {
+      if (!player || player.ultActiveTimer <= 0) {
+        this.dead = true;
+        return;
+      }
+      this.x = player.x;
+      this.y = player.y;
+      this.orbitAngle += dt * 4.4;
+      this.zapTimer -= dt;
+
+      // 1. Защитный барьер перехватывает все дальние атаки (плевки, огненные шары)
+      const interceptR = this.barrierRadius + 14;
+      const interceptProjectiles = function (arr) {
+        for (let i = arr.length - 1; i >= 0; i--) {
+          const p = arr[i];
+          if (p.dead) continue;
+          const d = Math.hypot(p.x - player.x, p.y - player.y);
+          if (d <= interceptR + (p.radius || 8)) {
+            p.dead = true;
+            NB.sound.playDroneBlock();
+            for (let k = 0; k < 6; k++) {
+              const a = Math.random() * Math.PI * 2;
+              const spd = 70 + Math.random() * 140;
+              game.spawnParticle(p.x, p.y, Math.cos(a) * spd, Math.sin(a) * spd, 3, k % 2 === 0 ? '#38bdf8' : '#facc15', 0.22);
+            }
+            if (Math.random() < 0.4) {
+              game.spawnText(p.x, p.y - 16, '🐝 БЛОК!', '#38bdf8', 15);
+            }
+          }
+        }
+      };
+      interceptProjectiles(game.spits);
+      interceptProjectiles(game.fireballs);
+
+      // 2. Разряд тока по всем врагам в радиусе ближнего боя роя
+      if (this.zapTimer <= 0) {
+        this.zapTimer = 0.32;
+        const meleeR = this.barrierRadius + 16;
+        for (let i = 0; i < game.enemies.length; i++) {
+          const e = game.enemies[i];
+          if (e.dead) continue;
+          const dx = e.x - this.x;
+          const dy = e.y - this.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist <= meleeR + e.radius) {
+            e.takeDamage(this.damage, 240, dx / dist, dy / dist, false, game, true);
+            for (let k = 0; k < 4; k++) {
+              const a = Math.random() * Math.PI * 2;
+              game.spawnParticle(e.x, e.y, Math.cos(a) * 110, Math.sin(a) * 110, 3, '#facc15', 0.2);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // ===== НЕКТО: ПАДЕНИЕ СВЕРХУ И СВЕТЛЫЙ ИМПУЛЬС ВТОРОГО ШАНСА =====
+  class NektoDropEffect {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+      this.dropZ = 340;
+      this.dropDuration = 0.36;
+      this.elapsed = 0;
+      this.maxLife = 2.45;
+      this.life = 2.45;
+      this.waveTriggered = false;
+      this.waveRadius = 28;
+      this.pushedSet = new Set();
+      this.dead = false;
+    }
+
+    update(dt, arena, game) {
+      this.elapsed += dt;
+      this.life -= dt;
+      if (this.life <= 0) {
+        this.dead = true;
+        return;
+      }
+
+      if (this.elapsed < this.dropDuration) {
+        const p = this.elapsed / this.dropDuration;
+        this.dropZ = 340 * (1 - p * p);
+        return;
+      }
+
+      this.dropZ = 0;
+      if (!this.waveTriggered) {
+        this.waveTriggered = true;
+        this._triggerImpulse(arena, game);
+      }
+      this.waveRadius = Math.min(1350, this.waveRadius + dt * 1350);
+    }
+
+    _triggerImpulse(arena, game) {
+      game.addShake(18);
+      // Яркие светлые частицы вокруг места приземления Некто
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const spd = 160 + Math.random() * 260;
+        game.spawnParticle(this.x, this.y, Math.cos(a) * spd, Math.sin(a) * spd, 5, i % 2 === 0 ? '#ffffff' : '#fef08a', 0.55);
+      }
+
+      // Отбрасываем всех врагов к краям карты светлым импульсом энергии
+      const margin = arena.wall + 48;
+      for (let i = 0; i < game.enemies.length; i++) {
+        const e = game.enemies[i];
+        if (e.dead || this.pushedSet.has(e)) continue;
+        this.pushedSet.add(e);
+
+        const dx = e.x - this.x;
+        const dy = e.y - this.y;
+        const dist = Math.hypot(dx, dy);
+        const nx = dist > 0.1 ? dx / dist : Math.cos((i / Math.max(1, game.enemies.length)) * Math.PI * 2);
+        const ny = dist > 0.1 ? dy / dist : Math.sin((i / Math.max(1, game.enemies.length)) * Math.PI * 2);
+
+        // Мгновенный сдвиг к периферии + мощный импульс и кратковременный стан на восстановление
+        const edgeDist = Math.max(dist, 680);
+        e.x = Math.max(margin, Math.min(arena.width - margin, this.x + nx * edgeDist));
+        e.y = Math.max(margin, Math.min(arena.height - margin, this.y + ny * edgeDist));
+        arena.resolveCircle(e);
+        e.knockVx = nx * 720;
+        e.knockVy = ny * 720;
+        e.state = 'chase';
+        e.applyStun(1.4);
+      }
+    }
+  }
+
   NB.Entities = {
     Player: Player,
     Bullet: Bullet,
@@ -2114,6 +2442,9 @@
     FireballProjectile: FireballProjectile,
     FireZone: FireZone,
     CorsacFox: CorsacFox,
+    TaserConeEffect: TaserConeEffect,
+    DroneSwarm: DroneSwarm,
+    NektoDropEffect: NektoDropEffect,
     distToSegmentSq: distToSegmentSq
   };
 })(window.NightBrawl = window.NightBrawl || {});

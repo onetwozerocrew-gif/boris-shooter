@@ -1,7 +1,7 @@
 {
-  "name": "Ночной замес",
-  "short_name": "Ночной замес",
-  "description": "2D Top-Down шутер выживание в темноте против Боксёра Бориса и Зомботькина",
+  "name": "Тёмный город",
+  "short_name": "Тёмный город",
+  "description": "2D Top-Down шутер выживание в темноте: спаси Тёмный город от неизвестной энергии и её порождений",
   "start_url": "./",
   "display_override": ["fullscreen", "standalone"],
   "display": "standalone",

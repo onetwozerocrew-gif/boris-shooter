@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#060812" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
-  <title>Ночной замес — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <title>Тёмный город — Top-Down Шутер</title>
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -21,7 +21,7 @@
       <div class="rotate-icon" aria-hidden="true">📱</div>
       <h2 class="rotate-title">ПОВЕРНИ ТЕЛЕФОН</h2>
       <p class="rotate-text">
-        «Ночной замес» на мобильных работает в горизонтальном режиме — так лучше видно луч фонарика и Борисов!
+        «Тёмный город» на мобильных работает в горизонтальном режиме — так лучше видно луч фонарика и врагов в темноте!
       </p>
     </div>
   </section>
@@ -34,6 +34,7 @@
         <div class="record-chip coin-chip">🪙 <span id="menu-coins">0</span></div>
       </div>
       <div class="topbar-actions">
+        <button id="btn-master-menu" type="button" class="comic-btn small btn-master hidden" title="Мастер-панель тестирования">🛠️ Мастер</button>
         <button id="btn-leaderboard" type="button" class="comic-btn small btn-leaderboard" title="Таблица лидеров">🏆 Топ</button>
         <button id="btn-profile" type="button" class="comic-btn small btn-profile" title="Облачный профиль">👤 Войти</button>
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
@@ -43,10 +44,10 @@
 
     <div class="menu-content">
       <div class="title-block">
-        <div class="subtitle-pill">ВЫЖИВАНИЕ В ТЕМНОТЕ</div>
-        <h1 class="game-title">НОЧНОЙ ЗАМЕС</h1>
+        <div class="subtitle-pill">ВЫЖИВАНИЕ ВО ТЬМЕ</div>
+        <h1 class="game-title">ТЁМНЫЙ ГОРОД</h1>
         <p class="game-lead">
-          Держи луч фонарика наготове — из темноты уже бежит <strong>Боксёр Борис</strong> в красных перчатках!
+          Неизвестная энергия поглотила город — выбери одного из <strong>5 героев с иммунитетом</strong> и останови хаос!
         </p>
       </div>
 
@@ -77,25 +78,26 @@
         <span><b>Сила / ⚡ / R</b> — сила, рывок, перезарядка</span>
       </div>
     </div>
-    <div id="app-version" class="app-version" aria-label="Версия игры">v1.14</div>
+    <div id="app-version" class="app-version" aria-label="Версия игры">v2.0</div>
   </section>
 
   <!-- ИГРОВОЙ HUD -->
   <section id="hud" class="hud hidden">
-    <!-- Верхняя панель: волна, счёт, звук -->
+    <!-- Верхняя панель: волна, локация, счёт, второй шанс -->
     <div class="hud-top">
       <div class="hud-pill wave-pill">
         <span class="pill-label">ВОЛНА</span>
         <span id="wave-num" class="pill-value">1</span>
         <span class="pill-sub">Врагов: <b id="enemies-left">0</b></span>
+        <span id="hud-location" class="pill-loc">🏙️ Ночной двор</span>
       </div>
 
-      <!-- Полоска Босса (Борис / Зомботькин) -->
+      <!-- Полоска Босса -->
       <div id="boss-bar" class="boss-bar hidden">
         <img id="boss-avatar" class="boss-avatar" alt="Босс" />
         <div class="boss-bar-info">
           <div class="boss-bar-header">
-            <span id="boss-title" class="boss-title">🥊 БОСС-БОРИС</span>
+            <span id="boss-title" class="boss-title">🥊 ОЗВЕРЕВШИЙ</span>
             <span id="boss-hp-text" class="boss-hp-text">500 / 500</span>
           </div>
           <div class="bar-track boss-track">
@@ -105,10 +107,15 @@
       </div>
 
       <div class="hud-top-right">
+        <div id="second-chance-pill" class="hud-pill chance-pill" title="Вторые шансы от Некто (падают с боссов)">
+          <span class="pill-label">ШАНС</span>
+          <span id="second-chances-num" class="pill-value">✨ 0</span>
+        </div>
         <div class="hud-pill score-pill">
           <span class="pill-label">СЧЁТ</span>
           <span id="score-num" class="pill-value">0</span>
         </div>
+        <button id="btn-master-hud" type="button" class="comic-btn small btn-master hidden" title="Мастер-панель">🛠️</button>
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
         <button id="btn-pause" type="button" class="comic-btn small btn-pause" title="Пауза [Esc / P]" aria-label="Пауза">⏸</button>
       </div>
@@ -237,7 +244,7 @@
           <span class="profile-status" id="profile-sync-status">Синхронизировано</span>
         </div>
         <p class="shop-sub">
-          Монеты, прокачка, рекорды, Тёма и текущая волна автоматически синхронизируются с облаком. При выходе локальный прогресс сбрасывается для смены игрока
+          Монеты, прокачка, рекорды, герои и текущая волна автоматически синхронизируются с облаком. При выходе локальный прогресс сбрасывается для смены игрока
         </p>
         <div id="profile-error" class="auth-error hidden"></div>
         <div class="profile-actions">
@@ -288,6 +295,89 @@
         <button type="button" class="comic-btn dark btn-sound">🔊 Звук: ВКЛ</button>
         <button id="btn-pause-restart" type="button" class="comic-btn secondary">ЗАНОВО</button>
         <button id="btn-pause-menu" type="button" class="comic-btn dark">СМЕНИТЬ ПЕРСОНАЖА</button>
+        <button id="btn-master-pause" type="button" class="comic-btn btn-master hidden">🛠️ МАСТЕР-ПАНЕЛЬ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ВСТУПИТЕЛЬНАЯ ИСТОРИЯ С ПЕЧАТНЫМ ЭФФЕКТОМ -->
+  <section id="story-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div id="story-card" class="story-card">
+      <div class="subtitle-pill">ХРОНИКА СОБЫТИЙ</div>
+      <h2 class="story-title">ТЁМНЫЙ ГОРОД</h2>
+      <p class="story-text"><span id="story-typed-text"></span><span id="story-cursor" class="typing-cursor">|</span></p>
+      <div class="story-actions">
+        <button id="btn-story-action" type="button" class="comic-btn primary">ПРОПУСТИТЬ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ПРЕДЛОЖЕНИЕ «ВТОРОГО ШАНСА» ОТ НЕКТО -->
+  <section id="revive-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div class="revive-card">
+      <div class="nekto-portrait-wrap">
+        <img id="nekto-portrait" class="nekto-portrait" src="assets/portraits/nekto.jpg?v=20" alt="Некто" />
+      </div>
+      <div class="revive-badge">✨ ТАИНСТВЕННЫЙ СПАСИТЕЛЬ</div>
+      <h2 class="revive-title">НЕКТО ПРЕДЛАГАЕТ ВТОРОЙ ШАНС</h2>
+      <p class="revive-text">
+        Я могу восстановить твою жизненную энергию и отбросить порождения тьмы, чтобы ты продолжил борьбу за город. Примешь ли ты свет?
+      </p>
+      <div id="revive-count" class="revive-count">Доступно вторых шансов: 1</div>
+      <div class="revive-actions">
+        <button id="btn-revive-accept" type="button" class="comic-btn success">✨ ПРИНЯТЬ ВТОРОЙ ШАНС</button>
+        <button id="btn-revive-decline" type="button" class="comic-btn dark">ОТКЛОНИТЬ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- МАСТЕР-ПАНЕЛЬ ДЛЯ ТЕСТИРОВАНИЯ (ТОЛЬКО НИК «БОСС») -->
+  <section id="master-screen" class="overlay-screen pause-overlay hidden" role="dialog" aria-modal="true">
+    <div class="master-card">
+      <div class="shop-header">
+        <h2 class="shop-title">🛠️ МАСТЕР-ПАНЕЛЬ</h2>
+        <button id="btn-master-close" type="button" class="comic-btn small dark">✕</button>
+      </div>
+      <p class="shop-sub">Быстрое переключение волн, боссов и локаций для тестирования (текущий забег не идёт в общий рейтинг)</p>
+
+      <div class="master-section">
+        <div class="master-label">ПРЫЖОК К ВОЛНЕ / БОССУ (ЦИКЛ 7 ВОЛН)</div>
+        <div class="master-grid">
+          <button type="button" class="comic-btn small dark" data-master-wave="1">В1 Двор</button>
+          <button type="button" class="comic-btn small secondary" data-master-wave="7">🥊 В7 Озверевший</button>
+          <button type="button" class="comic-btn small dark" data-master-wave="8">В8 Промзона</button>
+          <button type="button" class="comic-btn small secondary" data-master-wave="14">☣ В14 Смрад</button>
+          <button type="button" class="comic-btn small dark" data-master-wave="15">В15 Ж/Д депо</button>
+          <button type="button" class="comic-btn small secondary" data-master-wave="21">🚂 В21 Товарняк</button>
+          <button type="button" class="comic-btn small dark" data-master-wave="22">В22 Квартал</button>
+          <button type="button" class="comic-btn small secondary" data-master-wave="28">🔥 В28 Пепелище</button>
+        </div>
+        <div class="master-custom-row">
+          <input id="master-wave-input" type="number" min="1" max="999" value="7" aria-label="Номер волны" />
+          <button id="btn-master-wave-go" type="button" class="comic-btn small primary">ПЕРЕЙТИ НА ВОЛНУ</button>
+        </div>
+      </div>
+
+      <div class="master-section">
+        <div class="master-label">СМЕНА ЛОКАЦИИ</div>
+        <div class="master-grid">
+          <button type="button" class="comic-btn small dark" data-master-loc="0">🏙️ Ночной двор</button>
+          <button type="button" class="comic-btn small dark" data-master-loc="1">🏭 Промзона</button>
+          <button type="button" class="comic-btn small dark" data-master-loc="2">🚂 Ж/Д депо</button>
+          <button type="button" class="comic-btn small dark" data-master-loc="3">🔥 Выжженный</button>
+        </div>
+      </div>
+
+      <div class="master-section">
+        <div class="master-label">ДЕЙСТВИЯ В БОЮ</div>
+        <div class="master-grid">
+          <button type="button" class="comic-btn small success" data-master-act="second_chance">+1 ✨ Шанс</button>
+          <button type="button" class="comic-btn small primary" data-master-act="full_ult">⚡ Сила 100%</button>
+          <button type="button" class="comic-btn small success" data-master-act="full_hp">❤️ Полное HP</button>
+          <button type="button" class="comic-btn small secondary" data-master-act="add_coins">+500 🪙</button>
+          <button type="button" class="comic-btn small dark" data-master-act="clear_wave">💀 Зачистить волну</button>
+          <button type="button" class="comic-btn small dark" data-master-act="test_revive">✨ Тест Некто</button>
+        </div>
       </div>
     </div>
   </section>
@@ -297,10 +387,10 @@
     <div class="gameover-card">
       <div id="go-record-badge" class="new-record-badge hidden">★ НОВЫЙ РЕКОРД! ★</div>
       <div class="gameover-header">
-        <img id="go-boris-avatar" class="go-boris-avatar" alt="Боксёр Борис" />
+        <img id="go-boris-avatar" class="go-boris-avatar" alt="Враг" />
         <div>
-          <h2 class="gameover-title">НОКАУТ!</h2>
-          <p id="go-sub" class="gameover-sub">Боксёр Борис отправил тебя в нокаут</p>
+          <h2 class="gameover-title">ПАДЕНИЕ ВО ТЬМУ</h2>
+          <p id="go-sub" class="gameover-sub">Сорвавшийся одолел тебя в темноте</p>
           <p id="go-coins" class="gameover-coins">+0 🪙 за забег</p>
         </div>
       </div>
@@ -341,22 +431,22 @@
       <ol class="ios-fs-steps">
         <li>Нажми в Safari кнопку <b>«Поделиться» (⎋)</b></li>
         <li>Выбери <b>«На экран „Домой“»</b> → <b>Добавить</b></li>
-        <li>Запусти <b>«Ночной замес»</b> с новой иконки — игра откроется на 100% экрана!</li>
+        <li>Запусти <b>«Тёмный город»</b> с новой иконки — игра откроется на 100% экрана!</li>
       </ol>
       <button id="btn-ios-fs-close" type="button" class="comic-btn primary small">ПОНЯТНО</button>
     </div>
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js?v=14"></script>
-  <script src="src/audio.js?v=14"></script>
-  <script src="src/sprites.js?v=14"></script>
-  <script src="src/arena.js?v=14"></script>
-  <script src="src/lighting.js?v=14"></script>
-  <script src="src/entities.js?v=14"></script>
-  <script src="src/game.js?v=14"></script>
-  <script src="src/ui.js?v=14"></script>
-  <script src="src/main.js?v=14"></script>
-  <script type="module" src="src/cloud.js?v=14"></script>
+  <script src="src/config.js?v=20"></script>
+  <script src="src/audio.js?v=20"></script>
+  <script src="src/sprites.js?v=20"></script>
+  <script src="src/arena.js?v=20"></script>
+  <script src="src/lighting.js?v=20"></script>
+  <script src="src/entities.js?v=20"></script>
+  <script src="src/game.js?v=20"></script>
+  <script src="src/ui.js?v=20"></script>
+  <script src="src/main.js?v=20"></script>
+  <script type="module" src="src/cloud.js?v=20"></script>
 </body>
 </html>

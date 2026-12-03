@@ -17,7 +17,31 @@
     };
 
     ui.onRetry = function () {
-      game.startGame(game.selectedCharId);
+      game.startGame(game.selectedCharId, null, { skipStory: true });
+    };
+
+    ui.onStoryDone = function () {
+      game.finishStoryIntro();
+    };
+
+    ui.onReviveAccept = function () {
+      game.acceptSecondChance();
+    };
+
+    ui.onReviveDecline = function () {
+      game.declineSecondChance();
+    };
+
+    ui.onMasterWave = function (wave) {
+      game.masterJumpToWave(wave);
+    };
+
+    ui.onMasterLocation = function (locIndex) {
+      game.masterSetLocation(locIndex);
+    };
+
+    ui.onMasterAction = function (act) {
+      game.masterAction(act);
     };
 
     ui.onChangeChar = function () {

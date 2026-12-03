@@ -517,12 +517,12 @@ body.paused .mobile-controls {
 
 .menu-content {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1240px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  margin-top: 24px;
+  gap: 16px;
+  margin-top: 22px;
 }
 
 .title-block {
@@ -569,11 +569,11 @@ body.paused .mobile-controls {
   color: #ff4d6d;
 }
 
-/* Карточки выбора персонажей (4 героя в ряд на ПК) */
+/* Карточки выбора персонажей (5 героев в ряд на ПК) */
 .character-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
   width: 100%;
 }
 
@@ -586,7 +586,7 @@ body.paused .mobile-controls {
   background: linear-gradient(180deg, #1d2642 0%, #121728 100%);
   border: 4px solid var(--ink);
   border-radius: 20px;
-  padding: 14px 16px 16px;
+  padding: 13px 12px 14px;
   color: var(--text);
   cursor: pointer;
   box-shadow: 0 8px 0 var(--ink);
@@ -661,14 +661,14 @@ body.paused .mobile-controls {
 }
 
 .card-portrait-wrap {
-  width: 132px;
-  height: 132px;
+  width: 112px;
+  height: 112px;
   border-radius: 18px;
   border: 4px solid var(--ink);
   overflow: hidden;
   background: #0b0d14;
   box-shadow: 0 5px 0 var(--ink);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .card-portrait {
@@ -1215,6 +1215,43 @@ body.touch-mode.in-game .mobile-controls {
   color: #f87171;
   font-weight: 800;
   margin-left: 4px;
+}
+
+.pill-loc {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #93c5fd;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(147, 197, 253, 0.35);
+  border-radius: 8px;
+  padding: 2px 7px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.chance-pill {
+  border-color: #fde047;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.chance-pill .pill-value {
+  color: #cbd5e1;
+  font-size: 20px;
+}
+
+.chance-pill.has-chance {
+  background: linear-gradient(180deg, rgba(66, 52, 16, 0.95) 0%, rgba(28, 22, 8, 0.95) 100%);
+  box-shadow: 0 5px 0 var(--ink), 0 0 18px rgba(254, 240, 138, 0.45);
+}
+
+.chance-pill.has-chance .pill-value {
+  color: #fef08a;
+}
+
+.btn-master {
+  background: linear-gradient(180deg, #a855f7 0%, #6b21a8 100%);
+  color: #ffffff;
+  border-color: #fde047;
 }
 
 /* Полоска Босса-Бориса */
@@ -1908,16 +1945,16 @@ body.touch-mode.in-game .mobile-controls {
   }
 
   .character-cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     max-width: 100%;
-    gap: 8px;
+    gap: 6px;
   }
 
   .char-card {
-    padding: 7px 7px 8px;
-    border-radius: 13px;
+    padding: 6px 5px 7px;
+    border-radius: 12px;
     border-width: 3px;
-    box-shadow: 0 5px 0 var(--ink);
+    box-shadow: 0 4px 0 var(--ink);
   }
 
   .char-card:hover,
@@ -1926,56 +1963,56 @@ body.touch-mode.in-game .mobile-controls {
   }
 
   .card-role {
-    top: -9px;
-    right: 6px;
-    font-size: 8.5px;
-    padding: 2px 6px;
+    top: -8px;
+    right: 4px;
+    font-size: 7.5px;
+    padding: 1.5px 5px;
     border-width: 2px;
   }
 
   .card-portrait-wrap {
-    width: 52px;
-    height: 52px;
-    border-radius: 10px;
+    width: 46px;
+    height: 46px;
+    border-radius: 9px;
     border-width: 2.5px;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
   }
 
   .card-name {
-    font-size: 14px;
+    font-size: 12.5px;
   }
 
   .card-weapon {
-    font-size: 9px;
+    font-size: 8.5px;
     margin-bottom: 2px;
   }
 
   .card-ult {
-    margin-top: 2px;
-    margin-bottom: 3px;
-    font-size: 8px;
-    padding: 1px 5px;
+    margin-top: 1px;
+    margin-bottom: 2px;
+    font-size: 7.5px;
+    padding: 1px 4px;
     border-width: 1.5px;
   }
 
   .card-lock-msg {
     margin-top: 1px;
-    margin-bottom: 3px;
-    font-size: 7.5px;
-    padding: 1px 4px;
+    margin-bottom: 2px;
+    font-size: 7px;
+    padding: 1px 3px;
   }
 
   .card-stats {
-    gap: 3px;
+    gap: 2.5px;
   }
 
   .stat-row {
-    grid-template-columns: 54px 1fr;
-    gap: 4px;
+    grid-template-columns: 52px 1fr;
+    gap: 3px;
   }
 
   .stat-label {
-    font-size: 8.5px;
+    font-size: 7.4px;
   }
 
   .stat-track {
@@ -2398,4 +2435,205 @@ body.touch-mode .buff-pill {
   font-size: 10.5px;
   padding: 3px 9px;
   border-width: 2px;
+}
+
+/* На компактном мобильном HUD локация и метка шанса остаются читаемыми */
+body.touch-mode .pill-loc {
+  display: none;
+}
+
+body.touch-mode .chance-pill .pill-label {
+  display: none;
+}
+
+body.touch-mode .chance-pill .pill-value {
+  font-size: 14px;
+}
+
+/* ===== МОДАЛЬНЫЕ ОКНА: ИСТОРИЯ, ВТОРОЙ ШАНС И МАСТЕР-ПАНЕЛЬ ===== */
+.story-card,
+.revive-card,
+.master-card {
+  width: 100%;
+  max-width: 580px;
+  background: linear-gradient(180deg, #161d34 0%, #0b0f1d 100%);
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  padding: 22px 24px;
+  box-shadow: 0 10px 0 var(--ink), 0 0 36px rgba(2, 6, 23, 0.75);
+  color: var(--text);
+  text-align: center;
+}
+
+.story-title {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 28px;
+  color: #fde047;
+  text-shadow: 0 3px 0 var(--ink);
+  margin: 4px 0 12px;
+}
+
+.story-text {
+  min-height: 112px;
+  text-align: left;
+  font-size: 15.5px;
+  line-height: 1.52;
+  color: #e2e8f0;
+  background: rgba(9, 12, 24, 0.72);
+  border: 2.5px solid rgba(148, 163, 184, 0.25);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.typing-cursor {
+  display: inline-block;
+  color: #fde047;
+  font-weight: 900;
+  animation: blinkCursor 0.7s steps(2, start) infinite;
+}
+
+@keyframes blinkCursor {
+  to { visibility: hidden; }
+}
+
+.story-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.revive-card {
+  max-width: 490px;
+  border-color: #fef08a;
+  box-shadow: 0 10px 0 var(--ink), 0 0 44px rgba(254, 240, 138, 0.36);
+}
+
+.nekto-portrait-wrap {
+  width: 116px;
+  height: 116px;
+  margin: 0 auto 12px;
+  border-radius: 20px;
+  border: 4px solid #fef08a;
+  overflow: hidden;
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.65), 0 5px 0 var(--ink);
+  background: #0b0d14;
+}
+
+.nekto-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.revive-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: #fef08a;
+  color: #0b0d14;
+  border: 2.5px solid var(--ink);
+  margin-bottom: 6px;
+}
+
+.revive-title {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: 21px;
+  color: #ffffff;
+  text-shadow: 0 2px 0 var(--ink);
+  margin-bottom: 8px;
+}
+
+.revive-text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+}
+
+.revive-count {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 14px;
+}
+
+.revive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.master-card {
+  max-width: 620px;
+  text-align: left;
+  border-color: #a855f7;
+}
+
+.master-section {
+  margin-top: 10px;
+}
+
+.master-label {
+  font-size: 11px;
+  font-weight: 900;
+  color: #d8b4fe;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+
+.master-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.master-custom-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.master-custom-row input {
+  width: 96px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2.5px solid var(--ink);
+  background: #0b0f1d;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+@media (max-height: 540px) {
+  .story-card,
+  .revive-card,
+  .master-card {
+    transform: scale(var(--menu-scale, 1));
+    transform-origin: center center;
+    padding: 12px 16px;
+  }
+  .story-text {
+    min-height: 76px;
+    font-size: 12.5px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
+  }
+  .nekto-portrait-wrap {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 6px;
+  }
+  .revive-title {
+    font-size: 16px;
+  }
+  .revive-text {
+    font-size: 11.5px;
+  }
+  .master-grid {
+    gap: 5px;
+  }
 }

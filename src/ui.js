@@ -22,6 +22,16 @@
       this.onSyncCloud = null;
       this.onLogout = null;
       this.onLoadLeaderboard = null;
+      this.onStoryDone = null;
+      this.onReviveAccept = null;
+      this.onReviveDecline = null;
+      this.onMasterWave = null;
+      this.onMasterLocation = null;
+      this.onMasterAction = null;
+      this._storyTimer = null;
+      this._storyFullText = '';
+      this._storyIdx = 0;
+      this._storyDoneTyping = false;
 
       this.el = {
         menuScreen: document.getElementById('menu-screen'),
@@ -90,6 +100,28 @@
         waveNum: document.getElementById('wave-num'),
         enemiesLeft: document.getElementById('enemies-left'),
         scoreNum: document.getElementById('score-num'),
+        hudLocation: document.getElementById('hud-location'),
+        secondChancePill: document.getElementById('second-chance-pill'),
+        secondChancesNum: document.getElementById('second-chances-num'),
+
+        btnMasterMenu: document.getElementById('btn-master-menu'),
+        btnMasterHud: document.getElementById('btn-master-hud'),
+        btnMasterPause: document.getElementById('btn-master-pause'),
+        masterScreen: document.getElementById('master-screen'),
+        btnMasterClose: document.getElementById('btn-master-close'),
+        masterWaveInput: document.getElementById('master-wave-input'),
+        btnMasterWaveGo: document.getElementById('btn-master-wave-go'),
+
+        storyScreen: document.getElementById('story-screen'),
+        storyCard: document.getElementById('story-card'),
+        storyTypedText: document.getElementById('story-typed-text'),
+        storyCursor: document.getElementById('story-cursor'),
+        btnStoryAction: document.getElementById('btn-story-action'),
+
+        reviveScreen: document.getElementById('revive-screen'),
+        reviveCount: document.getElementById('revive-count'),
+        btnReviveAccept: document.getElementById('btn-revive-accept'),
+        btnReviveDecline: document.getElementById('btn-revive-decline'),
 
         bossBar: document.getElementById('boss-bar'),
         bossTitle: document.getElementById('boss-title'),
@@ -397,6 +429,96 @@
         if (self.onChangeChar) self.onChangeChar();
       });
 
+      // История (печатный текст)
+      if (this.el.btnStoryAction) {
+        this.el.btnStoryAction.addEventListener('click', function (e) {
+          e.stopPropagation();
+          NB.sound.init();
+          NB.sound.playClick();
+          self.advanceOrSkipStory();
+        });
+      }
+      if (this.el.storyCard) {
+        this.el.storyCard.addEventListener('click', function () {
+          if (!self._storyDoneTyping) {
+            self._finishStoryTyping();
+          }
+        });
+      }
+
+      // Окно Второго шанса от Некто
+      if (this.el.btnReviveAccept) {
+        this.el.btnReviveAccept.addEventListener('click', function () {
+          NB.sound.init();
+          if (self.onReviveAccept) self.onReviveAccept();
+        });
+      }
+      if (this.el.btnReviveDecline) {
+        this.el.btnReviveDecline.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          if (self.onReviveDecline) self.onReviveDecline();
+        });
+      }
+
+      // Мастер-панель тестирования (доступна только для ника «Босс»)
+      [this.el.btnMasterMenu, this.el.btnMasterHud, this.el.btnMasterPause].forEach(function (btn) {
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          NB.sound.init();
+          NB.sound.playClick();
+          self.hideHeroDescToast();
+          self.openMasterModal();
+        });
+      });
+      if (this.el.btnMasterClose) {
+        this.el.btnMasterClose.addEventListener('click', function () {
+          NB.sound.playClick();
+          self.closeMasterModal();
+        });
+      }
+      if (this.el.masterScreen) {
+        this.el.masterScreen.addEventListener('click', function (e) {
+          if (e.target === self.el.masterScreen) self.closeMasterModal();
+        });
+        const waveBtns = this.el.masterScreen.querySelectorAll('[data-master-wave]');
+        for (let i = 0; i < waveBtns.length; i++) {
+          waveBtns[i].addEventListener('click', function () {
+            const w = parseInt(this.dataset.masterWave, 10) || 1;
+            NB.sound.playClick();
+            self.closeMasterModal();
+            if (self.onMasterWave) self.onMasterWave(w);
+          });
+        }
+        const locBtns = this.el.masterScreen.querySelectorAll('[data-master-loc]');
+        for (let i = 0; i < locBtns.length; i++) {
+          locBtns[i].addEventListener('click', function () {
+            const loc = parseInt(this.dataset.masterLoc, 10) || 0;
+            NB.sound.playClick();
+            self.closeMasterModal();
+            if (self.onMasterLocation) self.onMasterLocation(loc);
+          });
+        }
+        const actBtns = this.el.masterScreen.querySelectorAll('[data-master-act]');
+        for (let i = 0; i < actBtns.length; i++) {
+          actBtns[i].addEventListener('click', function () {
+            const act = this.dataset.masterAct || '';
+            NB.sound.playClick();
+            if (act === 'test_revive') self.closeMasterModal();
+            if (self.onMasterAction) self.onMasterAction(act);
+          });
+        }
+      }
+      if (this.el.btnMasterWaveGo) {
+        this.el.btnMasterWaveGo.addEventListener('click', function () {
+          const val = parseInt(self.el.masterWaveInput && self.el.masterWaveInput.value, 10);
+          const w = Number.isFinite(val) ? Math.max(1, Math.min(999, val)) : 1;
+          NB.sound.playClick();
+          self.closeMasterModal();
+          if (self.onMasterWave) self.onMasterWave(w);
+        });
+      }
+
       for (let i = 0; i < this.el.soundButtons.length; i++) {
         this.el.soundButtons[i].addEventListener('click', function () {
           NB.sound.toggle();
@@ -679,6 +801,7 @@
     _formatUpgradeValue(upg, value) {
       if (upg.format === 'percent') return Math.round(value * 100) + '%';
       if (upg.format === 'seconds') return value.toFixed(2) + ' с';
+      if (upg.format === 'px') return Math.round(value) + ' px';
       return String(value);
     }
 
@@ -793,8 +916,106 @@
       this.el.menuScreen.classList.remove('hidden');
       this.el.hud.classList.add('hidden');
       if (this.el.pauseScreen) this.el.pauseScreen.classList.add('hidden');
+      if (this.el.storyScreen) this.el.storyScreen.classList.add('hidden');
+      if (this.el.reviveScreen) this.el.reviveScreen.classList.add('hidden');
+      if (this.el.masterScreen) this.el.masterScreen.classList.add('hidden');
       this.el.gameOverScreen.classList.add('hidden');
       this.el.bossBar.classList.add('hidden');
+    }
+
+    // ===== МАСТЕР-ПАНЕЛЬ, ИСТОРИЯ И ВТОРОЙ ШАНС =====
+    setMasterVisible(visible) {
+      const show = Boolean(visible);
+      [this.el.btnMasterMenu, this.el.btnMasterHud, this.el.btnMasterPause].forEach(function (btn) {
+        if (btn) btn.classList.toggle('hidden', !show);
+      });
+      if (!show) this.closeMasterModal();
+    }
+
+    openMasterModal() {
+      if (!this.el.masterScreen) return;
+      this.el.masterScreen.classList.remove('hidden');
+      if (NB.instance && NB.instance.state === 'playing') {
+        NB.instance.pausedForModal = true;
+      }
+    }
+
+    closeMasterModal() {
+      if (this.el.masterScreen) this.el.masterScreen.classList.add('hidden');
+      if (NB.instance) NB.instance.pausedForModal = false;
+    }
+
+    showStoryIntro(text) {
+      if (!this.el.storyScreen || !this.el.storyTypedText) {
+        if (this.onStoryDone) this.onStoryDone();
+        return;
+      }
+      this.hideHeroDescToast();
+      this.el.menuScreen.classList.add('hidden');
+      this.el.storyScreen.classList.remove('hidden');
+
+      if (this._storyTimer) clearInterval(this._storyTimer);
+      this._storyFullText = String(text || '');
+      this._storyIdx = 0;
+      this._storyDoneTyping = false;
+      this.el.storyTypedText.textContent = '';
+      if (this.el.storyCursor) this.el.storyCursor.style.display = 'inline-block';
+      if (this.el.btnStoryAction) this.el.btnStoryAction.textContent = 'ПРОПУСТИТЬ';
+
+      const self = this;
+      this._storyTimer = setInterval(function () {
+        if (self._storyIdx >= self._storyFullText.length) {
+          self._finishStoryTyping();
+          return;
+        }
+        // Печатаем по 2 символа за шаг (каждые 32 мс), чтобы читалось бодро и не затягивалось
+        self._storyIdx = Math.min(self._storyFullText.length, self._storyIdx + 2);
+        self.el.storyTypedText.textContent = self._storyFullText.slice(0, self._storyIdx);
+        if (self._storyIdx >= self._storyFullText.length) {
+          self._finishStoryTyping();
+        }
+      }, 32);
+    }
+
+    _finishStoryTyping() {
+      if (this._storyTimer) {
+        clearInterval(this._storyTimer);
+        this._storyTimer = null;
+      }
+      this._storyIdx = this._storyFullText.length;
+      this._storyDoneTyping = true;
+      if (this.el.storyTypedText) this.el.storyTypedText.textContent = this._storyFullText;
+      if (this.el.storyCursor) this.el.storyCursor.style.display = 'none';
+      if (this.el.btnStoryAction) this.el.btnStoryAction.textContent = 'В БОЙ!';
+    }
+
+    advanceOrSkipStory() {
+      if (!this._storyDoneTyping) {
+        this._finishStoryTyping();
+        return;
+      }
+      this.hideStoryIntro();
+      if (this.onStoryDone) this.onStoryDone();
+    }
+
+    hideStoryIntro() {
+      if (this._storyTimer) {
+        clearInterval(this._storyTimer);
+        this._storyTimer = null;
+      }
+      if (this.el.storyScreen) this.el.storyScreen.classList.add('hidden');
+    }
+
+    showRevivePrompt(chancesLeft) {
+      if (!this.el.reviveScreen) return;
+      if (this.el.reviveCount) {
+        this.el.reviveCount.textContent = 'Доступно вторых шансов: ' + Math.max(0, chancesLeft || 0);
+      }
+      this.el.reviveScreen.classList.remove('hidden');
+    }
+
+    hideRevivePrompt() {
+      if (this.el.reviveScreen) this.el.reviveScreen.classList.add('hidden');
     }
 
     showHeroDescToast(cfg, unlocked) {
@@ -859,6 +1080,7 @@
       const isFireman = summary.killerKind === 'fireman';
       const isMachinist = summary.killerKind === 'machinist';
       const isZombotkin = summary.killerKind === 'zombotkin';
+      const killerIsBoss = Boolean(summary.killerIsBoss);
       if (this.el.goBorisAvatar) {
         this.el.goBorisAvatar.src = isFireman
           ? NB.CONFIG.FIREMAN.portrait
@@ -867,13 +1089,23 @@
             : (isZombotkin ? NB.CONFIG.ZOMBOTKIN.portrait : NB.CONFIG.ENEMY.portrait));
       }
       if (this.el.goSub) {
-        this.el.goSub.textContent = isFireman
-          ? 'Пожарник превратил тебя в уголёк'
-          : (isMachinist
-            ? 'Машинист переехал тебя своим поездом'
-            : (isZombotkin
-              ? 'Желчеплюй растворил тебя в кислоте'
-              : 'Боксёр Борис отправил тебя в нокаут'));
+        if (isFireman) {
+          this.el.goSub.textContent = killerIsBoss
+            ? 'Пепелище превратил твой квартал в мёртвую пустыню'
+            : 'Выгоревший спалил тебя дотла';
+        } else if (isMachinist) {
+          this.el.goSub.textContent = killerIsBoss
+            ? 'Товарняк смёл тебя с рельсов без шансов'
+            : 'Машинист протаранил тебя на полном ходу';
+        } else if (isZombotkin) {
+          this.el.goSub.textContent = killerIsBoss
+            ? 'Смрад отравил всё вокруг тебя ядом'
+            : 'Желчеплюй растворил тебя в кислоте';
+        } else {
+          this.el.goSub.textContent = killerIsBoss
+            ? 'Озверевший разорвал тебя в приступе чистой ярости'
+            : 'Сорвавшийся выместил на тебе всю накопившуюся злость';
+        }
       }
       this.updateHighScore(summary.highScore);
     }
@@ -894,7 +1126,7 @@
       }, isBoss ? 3000 : 2100);
     }
 
-    updateHud(player, wave, score, enemiesLeft, activeBoss) {
+    updateHud(player, wave, score, enemiesLeft, activeBoss, secondChances, locationMeta) {
       // Здоровье
       const hpRatio = Math.max(0, Math.min(1, player.hp / player.maxHp));
       this.el.hpFill.style.width = (hpRatio * 100).toFixed(1) + '%';
@@ -967,10 +1199,20 @@
         }
       }
 
-      // Волна и счёт
+      // Волна, локация, счёт и Вторые шансы
       this.el.waveNum.textContent = String(wave);
       this.el.enemiesLeft.textContent = String(enemiesLeft);
       this.el.scoreNum.textContent = String(score);
+      if (this.el.hudLocation && locationMeta) {
+        this.el.hudLocation.textContent = (locationMeta.icon || '🏙️') + ' ' + locationMeta.name;
+      }
+      const sc = Math.max(0, secondChances || 0);
+      if (this.el.secondChancesNum) {
+        this.el.secondChancesNum.textContent = '✨ ' + sc;
+      }
+      if (this.el.secondChancePill) {
+        this.el.secondChancePill.classList.toggle('has-chance', sc > 0);
+      }
 
       // Активные временные бонусы
       let buffsHtml = '';
@@ -999,10 +1241,10 @@
         this.el.bossBar.classList.toggle('fireman', isFiremanBoss);
         if (this.el.bossTitle) {
           this.el.bossTitle.textContent = isFiremanBoss
-            ? '🔥 БОСС-ПОЖАРНИК'
+            ? '🔥 ПЕПЕЛИЩЕ'
             : (isMachinistBoss
-              ? '🚂 БОСС-МАШИНИСТ'
-              : (isZBoss ? '☣ БОСС-ЖЕЛЧЕПЛЮЙ' : '🥊 БОСС-БОРИС'));
+              ? '🚂 ТОВАРНЯК'
+              : (isZBoss ? '☣ СМРАД' : '🥊 ОЗВЕРЕВШИЙ'));
         }
         if (this.el.bossAvatar) {
           const targetSrc = isFiremanBoss

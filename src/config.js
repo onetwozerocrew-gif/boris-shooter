@@ -3,7 +3,7 @@
 
   // Глобальные параметры игры и баланс персонажей
   NB.CONFIG = {
-    VERSION: 'v1.14',
+    VERSION: 'v2.0',
     STORAGE_KEY: 'night_brawl_highscore_v1',
     SAVE_KEY: 'night_brawl_run_save_v1',
     STATS_KEY: 'night_brawl_stats_v1',
@@ -12,15 +12,33 @@
     COINS_KEY: 'night_brawl_coins_v1',
     UPGRADES_KEY: 'night_brawl_upgrades_v1',
     NICK_KEY: 'night_brawl_nick_v1',
+    MASTER_NICKS: ['босс'],
+    BOSS_EVERY_N_WAVES: 7,
+
+    STORY_TEXT: 'В городе происходят загадочные события — неизвестная энергия подавляет волю людей, раскрывая их самые тёмные и сокрытые уголки сознания. По счастливой случайности или по чьему-то замыслу наши герои оказываются в самом центре происходящего хаоса, обладая иммунитетом к подавляющей волю энергии. Им предстоит разобраться, что именно является источником зла, и спасти город от полного уничтожения.',
+
+    NEKTO: {
+      name: 'Некто',
+      portrait: 'assets/portraits/nekto.jpg?v=20'
+    },
+
+    LOCATIONS: [
+      { id: 'yard', name: 'Ночной двор', icon: '🏙️', lampTint: 'rgba(254, 240, 138, 0.14)' },
+      { id: 'industrial', name: 'Промзона', icon: '🏭', lampTint: 'rgba(163, 230, 53, 0.16)' },
+      { id: 'depot', name: 'Ж/Д депо', icon: '🚂', lampTint: 'rgba(251, 146, 60, 0.16)' },
+      { id: 'scorched', name: 'Выжженный квартал', icon: '🔥', lampTint: 'rgba(239, 68, 68, 0.18)' }
+    ],
 
     // Монеты за убийство врагов (копятся между забегами)
     COINS: {
       boris: 1,
       zombotkin: 2,
+      machinist: 3,
+      fireman: 3,
       bossBoris: 15,
       bossZombotkin: 25,
-      machinist: 40,
-      fireman: 60
+      bossMachinist: 40,
+      bossFireman: 60
     },
 
     // Магазин улучшений: по одному улучшению оружия на героя, 3 уровня
@@ -30,7 +48,8 @@
         andrey: { stat: 'pellets', label: 'Дробин за выстрел', levels: [7, 8, 9], format: 'int' },
         pasha: { stat: 'magSize', label: 'Патронов в магазине', levels: [34, 36, 38], format: 'int' },
         lekha: { stat: 'critChance', label: 'Шанс крита', levels: [0.36, 0.38, 0.40], format: 'percent' },
-        tema: { stat: 'fireDelay', label: 'Задержка выстрела', levels: [0.34, 0.32, 0.30], format: 'seconds' }
+        tema: { stat: 'fireDelay', label: 'Задержка выстрела', levels: [0.34, 0.32, 0.30], format: 'seconds' },
+        shmel: { stat: 'range', label: 'Радиус шокера', levels: [260, 300, 340], format: 'px' }
       }
     },
 
@@ -68,7 +87,7 @@
     CHARACTERS: {
       andrey: {
         id: 'andrey',
-        name: 'Андрей',
+        name: 'Медведь',
         role: 'Танк',
         weaponName: 'Помповый дробовик',
         portrait: 'assets/portraits/andrey.jpg',
@@ -116,13 +135,13 @@
 
       pasha: {
         id: 'pasha',
-        name: 'Паша',
+        name: 'Пижон',
         role: 'Штурмовик',
         weaponName: 'Автомат',
         portrait: 'assets/portraits/pasha.jpg?v=9',
         accent: '#f59e0b',
         secondary: '#d97706',
-        tagline: 'Хитрая улыбка, громкий крик и шквал автоматного огня',
+        tagline: 'Тёмная энергия бьёт по подавленным комплексам, зависти и нереализованным амбициям, но он слишком уверен, что лучше всех',
         stats: {
           hp: 78,
           speed: 95,
@@ -164,13 +183,13 @@
 
       lekha: {
         id: 'lekha',
-        name: 'Лёха',
+        name: 'Гараж',
         role: 'Стрелок',
         weaponName: 'Два пистолета',
         portrait: 'assets/portraits/lekha.jpg',
         accent: '#c084fc',
         secondary: '#9333ea',
-        tagline: 'Уверенный шаг, братва всегда рядом и два серьёзных ствола',
+        tagline: 'Тёмная энергия ломает одиночек, но против его простых понятий и плеча друзей она оказалась бессильна',
         stats: {
           hp: 78,
           speed: 78,
@@ -212,14 +231,13 @@
 
       tema: {
         id: 'tema',
-        name: 'Тёма',
-        role: 'Житель степей',
+        name: 'Корсак',
+        role: 'Охотник',
         weaponName: 'Степной лук',
         portrait: 'assets/portraits/tema.jpg',
         accent: '#10b981',
         secondary: '#059669',
-        tagline: 'Сын бескрайних степей: пробивные стрелы и верная стая лисиц-корсаков',
-        unlockWave: 10,
+        tagline: 'Хладнокровный и неуловимый, как степной хищник, Корсак не поддаётся чужой воле и бьёт врага раньше, чем тот успевает его заметить',
         stats: {
           hp: 84,
           speed: 86,
@@ -263,14 +281,70 @@
           foxAttackCooldown: 0.55,
           color: '#10b981'
         }
+      },
+
+      shmel: {
+        id: 'shmel',
+        name: 'Шмель',
+        role: 'Инфобез',
+        weaponName: 'Мощный шокер',
+        portrait: 'assets/portraits/shmel.jpg?v=20',
+        accent: '#facc15',
+        secondary: '#06b6d4',
+        tagline: 'Эксперт по инфобезу. Его разум оказался единственной системой в городе, которую неизвестная энергия так и не смогла взломать',
+        stats: {
+          hp: 82,
+          speed: 84,
+          damage: 80,
+          fireRate: 76
+        },
+        maxHp: 128,
+        speed: 282,
+        radius: 21,
+        weapon: {
+          type: 'taser',
+          range: 220,
+          coneHalfAngle: 0.46,
+          pellets: 1,
+          spread: 0,
+          damage: 38,
+          fireDelay: 0.34,
+          reloadTime: 1.25,
+          magSize: 16,
+          bulletSpeed: 0,
+          bulletRadius: 0,
+          knockback: 155,
+          stunDuration: 0.28,
+          critChance: 0.16,
+          critMult: 1.6,
+          screenShake: 4.5,
+          muzzleScale: 1.0,
+          shellColor: null,
+          sound: 'taser'
+        },
+        ultimate: {
+          id: 'drones',
+          name: 'Рой шмелей',
+          shortName: 'ДРОНЫ',
+          icon: '🐝',
+          chargeMax: 740,
+          chargePerKill: 44,
+          duration: 6.0,
+          droneCount: 6,
+          barrierRadius: 92,
+          droneDamage: 28,
+          color: '#facc15'
+        }
       }
     },
 
-    CHARACTER_ORDER: ['andrey', 'pasha', 'lekha', 'tema'],
+    CHARACTER_ORDER: ['andrey', 'pasha', 'lekha', 'tema', 'shmel'],
 
     ENEMY: {
-      name: 'Боксёр Борис',
-      bossName: 'БОСС-БОРИС',
+      name: 'Сорвавшийся',
+      bossName: 'ОЗВЕРЕВШИЙ',
+      lore: 'Житель города со спортивным прошлым. Постоянные пробки, толпы людей и сумасшедший темп жизни в мегаполисе накапливают в нём много скрытой и подавленной агрессии',
+      bossLore: 'Следующая стадия Сорвавшегося, когда от человека не осталось вообще ничего, кроме чистой ярости',
       portrait: 'assets/portraits/boris.jpg',
       baseHp: 68,
       hpPerWave: 14,
@@ -289,12 +363,12 @@
       attackCooldown: 0.72,
       score: 100,
 
-      bossEveryNWaves: 3,
+      bossEveryNWaves: 7,
       bossRadius: 34,
-      bossBaseHp: 600,
-      bossHpPerEncounter: 210,
-      bossBaseSpeed: 152,
-      bossDamage: 18,
+      bossBaseHp: 680,
+      bossHpPerEncounter: 230,
+      bossBaseSpeed: 156,
+      bossDamage: 19,
       bossLungeDist: 235,
       bossLungeSpeed: 500,
       bossDashBurst: 3,
@@ -303,9 +377,11 @@
 
     ZOMBOTKIN: {
       name: 'Желчеплюй',
-      bossName: 'БОСС-ЖЕЛЧЕПЛЮЙ',
+      bossName: 'СМРАД',
+      lore: 'Когда город накрыла волна неизвестной энергии, ему даже не пришлось сопротивляться — воли у него давно не осталось. Неизвестная энергия просто вскрыла всё, что он так старательно топил на дне стакана',
+      bossLore: 'Одного его присутствия хватает, чтобы воздух стал ядовитым — он не просто плюётся желчью, он отравляет всё вокруг себя',
       portrait: 'assets/portraits/zombotkin.jpg',
-      minWave: 4,
+      minWave: 8,
       spawnChance: 0.25,
       baseHp: 118,
       hpPerWave: 22,
@@ -322,23 +398,43 @@
       score: 180,
 
       bossRadius: 38,
-      bossBaseHp: 900,
-      bossHpPerEncounter: 290,
-      bossBaseSpeed: 116,
-      bossSpitDamage: 18,
+      bossBaseHp: 1050,
+      bossHpPerEncounter: 320,
+      bossBaseSpeed: 118,
+      bossSpitDamage: 19,
       bossPuddleDamage: 10,
+      bossAuraRadius: 118,
+      bossAuraDamage: 9,
       bossScore: 1250
     },
 
     MACHINIST: {
       name: 'Машинист',
-      bossName: 'БОСС-МАШИНИСТ',
-      portrait: 'assets/portraits/machinist.jpg?v=10',
-      bossWaveInterval: 8,
+      bossName: 'ТОВАРНЯК',
+      lore: 'Сломленный несбывшейся мечтой, он вообразил себя поездом и таранит всё на своём пути, не сбавляя хода',
+      bossLore: 'Массивный и живучий гигант. Медленно набирает ход, но его невозможно сбить с пути или оглушить во время разбега',
+      portrait: 'assets/portraits/machinist.jpg?v=20',
+      minWave: 15,
+      spawnChance: 0.18,
+      baseHp: 155,
+      hpPerWave: 24,
+      baseSpeed: 98,
+      speedPerWave: 4,
+      maxSpeed: 150,
+      radius: 27,
+      meleeDamage: 18,
+      ramSpeed: 330,
+      ramDamage: 28,
+      ramDuration: 0.72,
+      ramWindup: 0.65,
+      ramCooldown: 4.6,
+      score: 260,
+
+      bossWaveInterval: 21,
       bossRadius: 40,
-      bossBaseHp: 1700,
+      bossBaseHp: 1750,
       bossHpPerEncounter: 450,
-      bossBaseSpeed: 82,
+      bossBaseSpeed: 84,
       bossMeleeDamage: 42,
       bossTrainDamage: 100,
       bossTrainSpeed: 400,
@@ -349,12 +445,32 @@
     },
 
     FIREMAN: {
-      name: 'Пожарник',
-      bossName: 'БОСС-ПОЖАРНИК',
+      name: 'Выгоревший',
+      bossName: 'ПЕПЕЛИЩЕ',
+      lore: 'Он отдал работе всю жизнь, оставшись без семьи и без побед, пока внутри не осталась лишь выжженная пустота',
+      bossLore: 'Пепелище не просто несёт огонь — он превращает в мёртвую пустыню каждый квартал, оставляя за собой только горящую землю и удушливый дым',
       portrait: 'assets/portraits/fireman.jpg?v=11',
-      bossWaveInterval: 12,
+      minWave: 22,
+      spawnChance: 0.18,
+      baseHp: 135,
+      hpPerWave: 20,
+      baseSpeed: 168,
+      speedPerWave: 4.5,
+      maxSpeed: 215,
+      radius: 17,
+      contactDamage: 13,
+      fireballDamage: 15,
+      fireballSpeed: 450,
+      fireballCount: 2,
+      fireballCone: 0.28,
+      fireRange: 400,
+      preferredDist: 215,
+      spitCooldown: 2.6,
+      score: 300,
+
+      bossWaveInterval: 28,
       bossRadius: 17,
-      bossBaseHp: 2100,
+      bossBaseHp: 2150,
       bossHpPerEncounter: 550,
       bossBaseSpeed: 215,
       bossContactDamage: 20,

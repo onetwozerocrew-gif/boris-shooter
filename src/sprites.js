@@ -1047,16 +1047,334 @@
       drawPasha(ctx, player);
     } else if (player.id === 'tema') {
       drawTema(ctx, player);
+    } else if (player.id === 'shmel') {
+      drawShmel(ctx, player);
     } else {
       drawLekha(ctx, player);
     }
 
     ctx.restore();
 
-    // Вспышка выстрела поверх ствола (у лука вспышка не нужна)
-    if (player.muzzleTimer > 0 && player.cfg.weapon.type !== 'bow') {
+    // Вспышка выстрела поверх ствола (у лука и шокера классическая дульная вспышка не нужна)
+    if (player.muzzleTimer > 0 && player.cfg.weapon.type !== 'bow' && player.cfg.weapon.type !== 'taser') {
       drawMuzzleFlash(ctx, player.muzzleX, player.muzzleY, player.angle, player.cfg.weapon.muzzleScale);
     }
+  }
+
+  // ===== ШМЕЛЬ: кремовое худи, чёрная бейсболка, мощный электрошокер =====
+  function drawShmel(ctx, p) {
+    const walk = p.walkTime * 12.5;
+    const moving = p.isMoving;
+    const recoil = p.recoilOffset;
+
+    drawShadow(ctx, 22, 20);
+    drawFeet(ctx, walk, moving, '#facc15', '#facc15', 11.5);
+
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = OUTLINE;
+
+    // Светлое кремовое худи с капюшоном на спине
+    ctx.fillStyle = '#e7decb';
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 16, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Капюшон худи сзади
+    ctx.fillStyle = '#d6cbb2';
+    ctx.beginPath();
+    ctx.ellipse(-11, 0, 7.5, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Жёлто-чёрные полоски кибер-инфобеза на плечах
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-3, -17, 6, 5);
+    ctx.fillRect(-3, 12, 6, 5);
+
+    // Руки в рукавах худи
+    ctx.fillStyle = '#ede5d5';
+    drawRoundedRect(ctx, 2 - recoil * 0.5, -16.5, 16, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRect(ctx, 2 - recoil * 0.5, 8.5, 16, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Мощный электрошокер с двумя электродами и голубой искрой
+    ctx.save();
+    ctx.translate(15 - recoil, 4);
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRect(ctx, -6, -5.5, 18, 11, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-1, -4, 9, 8);
+
+    // Два стальных электрода вперёд
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(12, -4.5, 8, 2.5);
+    ctx.fillRect(12, 2, 8, 2.5);
+
+    // Мини-искра между электродами
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(19, -3.5);
+    ctx.lineTo(22, 0);
+    ctx.lineTo(19, 3.5);
+    ctx.stroke();
+    ctx.restore();
+
+    // Кисти рук
+    ctx.fillStyle = '#f2c1a0';
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.arc(17 - recoil * 0.6, -12, 4, 0, Math.PI * 2);
+    ctx.arc(17 - recoil * 0.6, 11, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова и чёрная бейсболка козырьком вперёд
+    ctx.fillStyle = '#f2c1a0';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Чёрный козырёк бейсболки
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.ellipse(9, 0, 7.5, 10.5, 0, -Math.PI * 0.45, Math.PI * 0.45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Купол чёрной бейсболки
+    ctx.fillStyle = '#1f232c';
+    ctx.beginPath();
+    ctx.arc(-1, 0, 11.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Швы и светлая кнопка на макушке кепки
+    ctx.strokeStyle = '#3f3f46';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-1, -10);
+    ctx.lineTo(-1, 10);
+    ctx.moveTo(-11, 0);
+    ctx.lineTo(9, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(-1, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ===== КОНУСНЫЙ РАЗРЯД ШОКЕРА =====
+  function drawTaserCone(ctx, eff) {
+    const t = Math.max(0, eff.life / eff.maxLife);
+    ctx.save();
+    ctx.translate(eff.x, eff.y);
+    ctx.rotate(eff.angle);
+
+    // Полупрозрачный голубой электрический конус
+    const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, eff.range);
+    grad.addColorStop(0, 'rgba(224, 242, 254, ' + (0.62 * t) + ')');
+    grad.addColorStop(0.55, 'rgba(56, 189, 248, ' + (0.38 * t) + ')');
+    grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, eff.range, -eff.halfAngle, eff.halfAngle);
+    ctx.closePath();
+    ctx.fill();
+
+    // Границы конуса
+    ctx.strokeStyle = 'rgba(125, 211, 252, ' + (0.75 * t) + ')';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, eff.range * 0.96, -eff.halfAngle, eff.halfAngle);
+    ctx.stroke();
+
+    // Ветвящиеся зигзаги молний внутри конуса
+    for (let b = 0; b < eff.bolts.length; b++) {
+      const bolt = eff.bolts[b];
+      ctx.strokeStyle = b % 2 === 0 ? 'rgba(224, 242, 254, ' + t + ')' : 'rgba(250, 204, 21, ' + (0.9 * t) + ')';
+      ctx.lineWidth = b % 2 === 0 ? 3.2 : 2.1;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let s = 0; s < bolt.length; s++) {
+        ctx.lineTo(bolt[s].x, bolt[s].y);
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ===== РОЙ ДРОНОВ-ШМЕЛЕЙ (СУПЕР-СИЛА ШМЕЛЯ) =====
+  function drawDroneSwarm(ctx, swarm, time) {
+    const t = time || 0;
+    const R = swarm.barrierRadius;
+    ctx.save();
+    ctx.translate(swarm.x, swarm.y);
+
+    // Энергетический защитный купол вокруг Шмеля
+    const pulse = 0.8 + Math.sin(t * 14) * 0.16;
+    ctx.fillStyle = 'rgba(6, 182, 212, ' + (0.09 * pulse) + ')';
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(34, 211, 238, ' + (0.7 * pulse) + ')';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 8]);
+    ctx.lineDashOffset = -t * 48;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Дроны-шмели по кругу барьера
+    for (let i = 0; i < swarm.droneCount; i++) {
+      const a = swarm.orbitAngle + (i / swarm.droneCount) * Math.PI * 2;
+      const wobble = Math.sin(t * 18 + i * 2) * 4;
+      const dx = Math.cos(a) * (R + wobble);
+      const dy = Math.sin(a) * (R + wobble);
+
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate(a + Math.PI / 2);
+
+      // Голубое свечение пропеллеров
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-7, -6, 6, 3.2, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(-7, 6, 6, 3.2, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Полосатое чёрно-жёлтое тельце дрона-шмеля
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9.5, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(-4, -5.5, 3, 11);
+      ctx.fillRect(1, -5.5, 3, 11);
+
+      // Светящийся голубой сенсор спереди
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(7.5, 0, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // ===== НЕКТО: ПАДЕНИЕ СВЕРХУ И СВЕТОВОЙ ИМПУЛЬС ВТОРОГО ШАНСА =====
+  function drawNektoEffect(ctx, eff, time) {
+    const t = time || 0;
+    ctx.save();
+
+    // Расширяющийся импульс чистого света
+    if (eff.waveTriggered) {
+      const waveAlpha = Math.max(0, Math.min(1, (eff.life) / 1.4));
+      const grad = ctx.createRadialGradient(eff.x, eff.y, eff.waveRadius * 0.45, eff.x, eff.y, eff.waveRadius);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      grad.addColorStop(0.75, 'rgba(254, 240, 138, ' + (0.36 * waveAlpha) + ')');
+      grad.addColorStop(0.95, 'rgba(255, 255, 255, ' + (0.78 * waveAlpha) + ')');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(eff.x, eff.y, eff.waveRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.9 * waveAlpha) + ')';
+      ctx.lineWidth = 6 * waveAlpha + 2;
+      ctx.beginPath();
+      ctx.arc(eff.x, eff.y, eff.waveRadius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Сам Некто: опускается чуть правее героя в ослепительном нимбе света
+    const nx = eff.x + 42;
+    const ny = eff.y - 16 - eff.dropZ;
+    const bodyAlpha = Math.min(1, eff.life / 0.45);
+    const haloScale = 1 + Math.sin(t * 10) * 0.08;
+
+    ctx.save();
+    ctx.translate(nx, ny);
+    ctx.globalAlpha = bodyAlpha;
+
+    // Тень на земле по мере приближения
+    if (eff.dropZ > 2) {
+      ctx.save();
+      ctx.translate(0, eff.dropZ);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 26, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Светлая бело-золотая аура вокруг Некто
+    const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 56 * haloScale);
+    halo.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+    halo.addColorStop(0.45, 'rgba(254, 240, 138, 0.52)');
+    halo.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 56 * haloScale, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Силуэт Некто (тёмная куртка, белая футболка, тёмные очки)
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Белая футболка спереди
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(3, 0, 8, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Голова и тёмные солнцезащитные очки
+    ctx.fillStyle = '#f1bfa0';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.arc(-2, 0, 10.6, Math.PI * 0.35, Math.PI * 1.65);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#090b12';
+    drawRoundedRect(ctx, 4, -8, 5, 7, 1.5);
+    ctx.fill();
+    drawRoundedRect(ctx, 4, 1, 5, 7, 1.5);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
   }
 
   // ===== ПИРОЖОК АНДРЕЯ (СУПЕР-СИЛА «КРУГОВОРОТ ПИРОЖКОВ») =====
@@ -1309,17 +1627,26 @@
     ctx.scale(scale, scale);
     ctx.rotate(sway);
 
-    // Токсично-жёлтая аура у Босса-Зомботькина
+    // Токсично-жёлтая ядовитая аура Смрада (радиус поражения вокруг босса)
     if (e.isBoss) {
+      const auraR = (NB.CONFIG.ZOMBOTKIN.bossAuraRadius || 118) / scale;
       const pulse = 0.72 + Math.sin(e.walkTime * 6) * 0.25;
-      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, 48);
-      grad.addColorStop(0, 'rgba(250, 204, 21, ' + (0.45 * pulse) + ')');
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+      grad.addColorStop(0, 'rgba(250, 204, 21, ' + (0.42 * pulse) + ')');
       grad.addColorStop(0.65, 'rgba(163, 230, 53, ' + (0.24 * pulse) + ')');
       grad.addColorStop(1, 'rgba(163, 230, 53, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, 0, 48, 0, Math.PI * 2);
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.strokeStyle = 'rgba(163, 230, 53, ' + (0.35 * pulse) + ')';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // Силуэт на границе темноты — светятся ядовито-жёлтые глаза и капли жижи
@@ -1543,20 +1870,38 @@
     ctx.restore();
   }
 
-  // ===== БОСС-МАШИНИСТ: полосатая рубашка, зелёная бутылка и стилизованный локомотив =====
+  // ===== МАШИНИСТ И БОСС «ТОВАРНЯК»: полосатая рубашка, бутылка и локомотив =====
   function drawMachinist(ctx, e, vis, time) {
     const t = time || 0;
     const isDrinking = e.state === 'drink';
     const isTrain = e.state === 'train_charge';
 
-    ctx.save();
-    ctx.globalAlpha = Math.max(0.84, Math.min(1, vis * 1.15));
+    if (!e.isBoss && vis < 0.28 && !isTrain) {
+      const edgeAlpha = Math.max(0, (vis - 0.06) / 0.22);
+      if (edgeAlpha <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = edgeAlpha * 0.85;
+      ctx.fillStyle = '#090b12';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(8, -3.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(8, 3.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
 
-    // Предупреждающие рельсы вперёд, пока Машинист делает глоток перед стартом поезда
+    ctx.save();
+    ctx.globalAlpha = e.isBoss ? Math.max(0.84, Math.min(1, vis * 1.15)) : (vis < 0.65 ? (0.55 + ((vis - 0.28) / 0.37) * 0.45) : 1);
+
+    // Предупреждающие рельсы вперёд, пока Машинист / Товарняк готовится к тарану
     if (isDrinking) {
       const pulse = 0.55 + Math.sin(t * 24) * 0.25;
-      const trackLen = 460;
-      const trackHalfW = 36;
+      const trackLen = e.isBoss ? 460 : 280;
+      const trackHalfW = e.isBoss ? 36 : 24;
       ctx.save();
       ctx.fillStyle = 'rgba(249, 115, 22, ' + (0.14 * pulse) + ')';
       ctx.fillRect(26, -trackHalfW, trackLen, trackHalfW * 2);
@@ -1582,19 +1927,23 @@
       ctx.restore();
     }
 
-    // Оранжево-медная аура босса под ногами / под поездом
-    ctx.fillStyle = isTrain ? 'rgba(249, 115, 22, 0.32)' : 'rgba(249, 115, 22, 0.22)';
-    ctx.strokeStyle = isTrain ? 'rgba(253, 224, 71, 0.85)' : 'rgba(251, 146, 60, 0.72)';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, isTrain ? 64 : 44, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Оранжево-медная аура только у босса Товарняка
+    if (e.isBoss) {
+      ctx.fillStyle = isTrain ? 'rgba(249, 115, 22, 0.32)' : 'rgba(249, 115, 22, 0.22)';
+      ctx.strokeStyle = isTrain ? 'rgba(253, 224, 71, 0.85)' : 'rgba(251, 146, 60, 0.72)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, isTrain ? 64 : 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    // Во время рывка под Машинистом появляется мощный паровоз!
+    // Во время рывка под Товарняком / Машинистом появляется локомотив (у обычного — компактнее)
     if (isTrain) {
       const rumble = Math.sin(t * 48) * 1.4;
+      const locoScale = e.isBoss ? 1 : 0.64;
       ctx.save();
+      ctx.scale(locoScale, locoScale);
       ctx.translate(0, rumble);
 
       // Тень локомотива
@@ -1699,13 +2048,15 @@
       ctx.restore();
     }
 
-    // Сам Машинист (в кабине поезда — чуть сдвинут назад, пешком — по центру в масштабе босса)
+    // Сам Машинист / Товарняк
     ctx.save();
     if (isTrain) {
-      ctx.translate(-34, 0);
-      ctx.scale(1.12, 1.12);
+      const s = e.isBoss ? 1.12 : 0.85;
+      ctx.translate(e.isBoss ? -34 : -20, 0);
+      ctx.scale(s, s);
     } else {
-      ctx.scale(1.48, 1.48);
+      const s = e.isBoss ? 1.48 : 1.08;
+      ctx.scale(s, s);
     }
 
     const walk = e.walkTime * 9.5;
@@ -1861,23 +2212,43 @@
     ctx.restore();
   }
 
-  // ===== БОСС-ПОЖАРНИК: меньше игрока, шустрый, в сером поло, плюётся конусом огненных шаров =====
+  // ===== ВЫГОРЕВШИЙ И БОСС «ПЕПЕЛИЩЕ»: шустрый, в сером поло, плюётся огнём =====
   function drawFireman(ctx, e, vis, time) {
     const t = time || 0;
     const isWindup = e.state === 'fire_windup';
 
-    ctx.save();
-    ctx.globalAlpha = Math.max(0.86, Math.min(1, vis * 1.15));
+    if (!e.isBoss && vis < 0.28) {
+      const edgeAlpha = Math.max(0, (vis - 0.06) / 0.22);
+      if (edgeAlpha <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = edgeAlpha * 0.85;
+      ctx.fillStyle = '#090b12';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(6, -3, 1.8, 0, Math.PI * 2);
+      ctx.arc(6, 3, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
 
-    // Ярко-огненная пульсирующая аура (хорошо выделяет маленького босса в темноте)
-    const auraPulse = 1 + Math.sin(t * 14) * 0.1;
-    ctx.fillStyle = isWindup ? 'rgba(239, 68, 68, 0.34)' : 'rgba(249, 115, 22, 0.24)';
-    ctx.strokeStyle = isWindup ? 'rgba(254, 240, 138, 0.92)' : 'rgba(251, 146, 60, 0.8)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 26 * auraPulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.save();
+    ctx.globalAlpha = e.isBoss ? Math.max(0.86, Math.min(1, vis * 1.15)) : (vis < 0.65 ? (0.55 + ((vis - 0.28) / 0.37) * 0.45) : 1);
+
+    // Ярко-огненная пульсирующая аура (у босса Пепелища ярче и заметнее в темноте)
+    if (e.isBoss) {
+      const auraPulse = 1 + Math.sin(t * 14) * 0.1;
+      ctx.fillStyle = isWindup ? 'rgba(239, 68, 68, 0.34)' : 'rgba(249, 115, 22, 0.24)';
+      ctx.strokeStyle = isWindup ? 'rgba(254, 240, 138, 0.92)' : 'rgba(251, 146, 60, 0.8)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26 * auraPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Во время замаха перед залпом рисуем огненный предупреждающий конус
     if (isWindup) {
@@ -2086,6 +2457,9 @@
     drawPie: drawPie,
     drawBmwE60: drawBmwE60,
     drawScreamWave: drawScreamWave,
+    drawTaserCone: drawTaserCone,
+    drawDroneSwarm: drawDroneSwarm,
+    drawNektoEffect: drawNektoEffect,
     drawRoundedRect: drawRoundedRect
   };
 })(window.NightBrawl = window.NightBrawl || {});

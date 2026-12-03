@@ -99,14 +99,15 @@ function sanitizeUpgrades(raw) {
     andrey: clampInt(src.andrey, 0, 3),
     pasha: clampInt(src.pasha, 0, 3),
     lekha: clampInt(src.lekha, 0, 3),
-    tema: clampInt(src.tema, 0, 3)
+    tema: clampInt(src.tema, 0, 3),
+    shmel: clampInt(src.shmel, 0, 3)
   };
 }
 
 function sanitizeHeroStats(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
-  const allowed = ['andrey', 'pasha', 'lekha', 'tema'];
+  const allowed = ['andrey', 'pasha', 'lekha', 'tema', 'shmel'];
   for (let i = 0; i < allowed.length; i++) {
     const id = allowed[i];
     const st = raw[id];
@@ -305,7 +306,7 @@ const cloudApi = {
         updatedAt: serverTimestamp()
       });
 
-      if (highScore > 0) {
+      if (highScore > 0 && !(payload && payload.skipLeaderboard)) {
         const bestHero = String((payload && payload.bestHero) || '').slice(0, 24);
         await setDoc(doc(db, 'leaderboard', uid), {
           nick,

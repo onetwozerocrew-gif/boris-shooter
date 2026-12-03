@@ -11,7 +11,7 @@ rules_version = '2';
 //   - highScore: int (0..10000000) — лучший счёт
 //   - maxWave: int (0..999) — максимальная достигнутая волна
 //   - coins: int (0..10000000) — накопленные монеты
-//   - upgrades: map (ключи только из ['andrey', 'pasha', 'lekha', 'tema'], значения int 0..3)
+//   - upgrades: map (ключи только из ['andrey', 'pasha', 'lekha', 'tema', 'shmel'], значения int 0..3)
 //   - heroStats: map (макс. 10 ключей) — статистика по героям
 //   - unlocks: map (ключи ['tema', 'maxWaveCompleted']; tema: bool, maxWaveCompleted: int 0..999)
 //   - savedRun: null | map (макс. 20 ключей) — сохранённый незавершённый забег
@@ -70,11 +70,12 @@ service cloud.firestore {
 
     function isValidUpgrades(upgrades) {
       return upgrades is map &&
-        upgrades.keys().hasOnly(['andrey', 'pasha', 'lekha', 'tema']) &&
+        upgrades.keys().hasOnly(['andrey', 'pasha', 'lekha', 'tema', 'shmel']) &&
         isValidUpgradeSlot(upgrades, 'andrey') &&
         isValidUpgradeSlot(upgrades, 'pasha') &&
         isValidUpgradeSlot(upgrades, 'lekha') &&
-        isValidUpgradeSlot(upgrades, 'tema');
+        isValidUpgradeSlot(upgrades, 'tema') &&
+        isValidUpgradeSlot(upgrades, 'shmel');
     }
 
     function isValidUnlocks(unlocks) {

@@ -108,6 +108,22 @@
           const fzd = Math.hypot(x - fz.x, y - fz.y);
           if (fzd < fz.radius + 75) vis = Math.max(vis, 0.85);
         }
+        if (extras.droneSwarm && !extras.droneSwarm.dead) {
+          const ds = extras.droneSwarm;
+          const dsd = Math.hypot(x - ds.x, y - ds.y);
+          if (dsd < ds.barrierRadius + 95) vis = Math.max(vis, 0.88);
+        }
+        const taserEffects = extras.taserEffects || [];
+        for (let i = 0; i < taserEffects.length; i++) {
+          const te = taserEffects[i];
+          const td = Math.hypot(x - te.x, y - te.y);
+          if (td < te.range + 60) vis = Math.max(vis, 0.9);
+        }
+        if (extras.nektoEffect && !extras.nektoEffect.dead) {
+          const ne = extras.nektoEffect;
+          const nd = Math.hypot(x - ne.x, y - ne.y);
+          if (nd < Math.max(240, ne.waveRadius + 120)) vis = 1;
+        }
       }
 
       return Math.min(1, Math.max(0, vis));
@@ -127,6 +143,10 @@
       const fireballs = (extras && extras.fireballs) || [];
       const fireZones = (extras && extras.fireZones) || [];
       const foxes = (extras && extras.foxes) || [];
+      const taserEffects = (extras && extras.taserEffects) || [];
+      const droneSwarm = (extras && extras.droneSwarm) || null;
+      const nektoEffect = (extras && extras.nektoEffect) || null;
+      const locationMeta = (extras && extras.locationMeta) || null;
 
       const px = (player.x - camera.x) * z;
       const py = (player.y - camera.y) * z;
@@ -350,6 +370,42 @@
         ctx.fill();
       }
 
+      // Свет от конуса шокера, роя дронов-шмелей и светлого импульса Некто
+      for (let i = 0; i < taserEffects.length; i++) {
+        const te = taserEffects[i];
+        const tx = (te.x - camera.x) * z;
+        const ty = (te.y - camera.y) * z;
+        this._cutCone(ctx, tx, ty, te.angle, te.range * 1.15 * z, te.halfAngle + 0.14, 0.94, z);
+      }
+
+      if (droneSwarm && !droneSwarm.dead) {
+        const dx = (droneSwarm.x - camera.x) * z;
+        const dy = (droneSwarm.y - camera.y) * z;
+        const dr = (droneSwarm.barrierRadius + 85) * z;
+        const dGrad = ctx.createRadialGradient(dx, dy, 12 * z, dx, dy, dr);
+        dGrad.addColorStop(0, 'rgba(0,0,0,0.92)');
+        dGrad.addColorStop(0.65, 'rgba(0,0,0,0.68)');
+        dGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = dGrad;
+        ctx.beginPath();
+        ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (nektoEffect && !nektoEffect.dead) {
+        const nx = (nektoEffect.x - camera.x) * z;
+        const ny = (nektoEffect.y - camera.y) * z;
+        const nr = Math.max(200, nektoEffect.waveRadius + 160) * z;
+        const nGrad = ctx.createRadialGradient(nx, ny, 20 * z, nx, ny, nr);
+        nGrad.addColorStop(0, 'rgba(0,0,0,1)');
+        nGrad.addColorStop(0.72, 'rgba(0,0,0,0.88)');
+        nGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = nGrad;
+        ctx.beginPath();
+        ctx.arc(nx, ny, nr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Накладываем маску темноты на основной холст
       mainCtx.save();
       mainCtx.drawImage(this.canvas, 0, 0);
@@ -486,6 +542,69 @@
         mainCtx.fillStyle = zGrad;
         mainCtx.beginPath();
         mainCtx.arc(fx, fy, rad, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      // Мягкая цветовая дымка уличных фонарей текущей локации
+      if (locationMeta && locationMeta.lampTint) {
+        const tintR = 120 * z;
+        for (let i = 0; i < lamps.length; i++) {
+          const l = lamps[i];
+          const lx = (l.x - camera.x) * z;
+          const ly = (l.y - camera.y) * z;
+          if (lx < -tintR || lx > W + tintR || ly < -tintR || ly > H + tintR) continue;
+          const lg = mainCtx.createRadialGradient(lx, ly, 4 * z, lx, ly, tintR);
+          lg.addColorStop(0, locationMeta.lampTint);
+          lg.addColorStop(1, 'rgba(0,0,0,0)');
+          mainCtx.fillStyle = lg;
+          mainCtx.beginPath();
+          mainCtx.arc(lx, ly, tintR, 0, Math.PI * 2);
+          mainCtx.fill();
+        }
+      }
+
+      // Яркое голубое свечение разряда шокера и дронов-шмелей
+      for (let i = 0; i < taserEffects.length; i++) {
+        const te = taserEffects[i];
+        const tx = (te.x - camera.x) * z;
+        const ty = (te.y - camera.y) * z;
+        const a = Math.max(0, te.life / te.maxLife);
+        const tg = mainCtx.createRadialGradient(tx, ty, 6 * z, tx, ty, te.range * z);
+        tg.addColorStop(0, 'rgba(56, 189, 248, ' + (0.42 * a) + ')');
+        tg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        mainCtx.fillStyle = tg;
+        mainCtx.beginPath();
+        mainCtx.moveTo(tx, ty);
+        mainCtx.arc(tx, ty, te.range * z, te.angle - te.halfAngle, te.angle + te.halfAngle);
+        mainCtx.closePath();
+        mainCtx.fill();
+      }
+
+      if (droneSwarm && !droneSwarm.dead) {
+        const dx = (droneSwarm.x - camera.x) * z;
+        const dy = (droneSwarm.y - camera.y) * z;
+        const dg = mainCtx.createRadialGradient(dx, dy, 12 * z, dx, dy, (droneSwarm.barrierRadius + 40) * z);
+        dg.addColorStop(0, 'rgba(250, 204, 21, 0.14)');
+        dg.addColorStop(0.7, 'rgba(34, 211, 238, 0.22)');
+        dg.addColorStop(1, 'rgba(34, 211, 238, 0)');
+        mainCtx.fillStyle = dg;
+        mainCtx.beginPath();
+        mainCtx.arc(dx, dy, (droneSwarm.barrierRadius + 40) * z, 0, Math.PI * 2);
+        mainCtx.fill();
+      }
+
+      if (nektoEffect && !nektoEffect.dead) {
+        const nx = (nektoEffect.x - camera.x) * z;
+        const ny = (nektoEffect.y - camera.y) * z;
+        const fade = Math.min(1, nektoEffect.life / 0.6);
+        const nr = Math.max(180, nektoEffect.waveRadius + 70) * z;
+        const ng = mainCtx.createRadialGradient(nx, ny, 10 * z, nx, ny, nr);
+        ng.addColorStop(0, 'rgba(255, 255, 255, ' + (0.55 * fade) + ')');
+        ng.addColorStop(0.45, 'rgba(254, 240, 138, ' + (0.28 * fade) + ')');
+        ng.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        mainCtx.fillStyle = ng;
+        mainCtx.beginPath();
+        mainCtx.arc(nx, ny, nr, 0, Math.PI * 2);
         mainCtx.fill();
       }
 

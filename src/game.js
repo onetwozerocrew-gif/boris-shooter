@@ -29,7 +29,15 @@
       this.fireballs = [];
       this.fireZones = [];
       this.foxes = [];
+      this.taserEffects = [];
+      this.droneSwarm = null;
+      this.nektoEffect = null;
+      this.secondChances = 0;
+      this.usedMasterPanel = false;
+      this.manualLocationOverride = false;
       this.lastKillerKind = 'boris';
+      this.lastKillerIsBoss = false;
+      this._pendingStart = null;
 
       this.camera = { x: 0, y: 0, shake: 0, shakeX: 0, shakeY: 0 };
       this.zoom = 1;
@@ -167,6 +175,12 @@
     }
 
     // ===== ОБЛАЧНЫЙ ПРОФИЛЬ И СИНХРОНИЗАЦИЯ (FIREBASE) =====
+    isMasterAccount() {
+      if (!this.cloudUser || !this.cloudUser.nick) return false;
+      const masterList = NB.CONFIG.MASTER_NICKS || ['босс'];
+      return masterList.indexOf(this.cloudUser.nick.trim().toLowerCase()) !== -1;
+    }
+
     _setupCloud() {
       const self = this;
       const attach = function (cloud) {
@@ -178,6 +192,7 @@
             self._applyCloudProfile(info.profile, true);
           }
           self.ui.updateProfileState(self.cloudUser, self.cloudUser ? 'Синхронизировано' : '');
+          self.ui.setMasterVisible(self.isMasterAccount());
         });
       };
       if (NB.cloud) {
@@ -216,13 +231,14 @@
         heroStats: this.heroStats || {},
         unlocks: this.unlocks || { tema: false, maxWaveCompleted: 0 },
         savedRun: saved,
-        bestHero: heroCfg ? heroCfg.name : bestHero
+        bestHero: heroCfg ? heroCfg.name : bestHero,
+        skipLeaderboard: Boolean(this.usedMasterPanel)
       };
     }
 
     _applyCloudProfile(profile, isMerge) {
       if (!profile || typeof profile !== 'object') return;
-      const heroes = NB.CONFIG.CHARACTER_ORDER || ['andrey', 'pasha', 'lekha', 'tema'];
+      const heroes = NB.CONFIG.CHARACTER_ORDER || ['andrey', 'pasha', 'lekha', 'tema', 'shmel'];
 
       if (isMerge) {
         this.highScore = Math.max(this.highScore || 0, profile.highScore || 0);
@@ -353,6 +369,7 @@
         this.cloudUser,
         res.isNew ? 'Профиль создан и синхронизирован' : 'Прогресс синхронизирован'
       );
+      this.ui.setMasterVisible(this.isMasterAccount());
       return res;
     }
 
@@ -398,6 +415,7 @@
       this.ui.updateShop(0, this.upgrades);
       this.ui.updateContinueButton(null);
       this.ui.updateProfileState(null, '');
+      this.ui.setMasterVisible(false);
     }
 
     async loadLeaderboard() {
@@ -468,8 +486,8 @@
 
     _getCoinReward(enemy) {
       const c = NB.CONFIG.COINS;
-      if (enemy.kind === 'fireman') return c.fireman;
-      if (enemy.kind === 'machinist') return c.machinist;
+      if (enemy.kind === 'fireman') return enemy.isBoss ? c.bossFireman : c.fireman;
+      if (enemy.kind === 'machinist') return enemy.isBoss ? c.bossMachinist : c.machinist;
       if (enemy.kind === 'zombotkin') return enemy.isBoss ? c.bossZombotkin : c.zombotkin;
       return enemy.isBoss ? c.bossBoris : c.boris;
     }
@@ -599,7 +617,7 @@
     }
 
     _updateAndSaveHeroStats() {
-      if (!this.player) return;
+      if (!this.player || this.usedMasterPanel) return;
       const id = this.player.id;
       const cur = this.heroStats[id] || { score: 0, wave: 0 };
       let changed = false;
@@ -643,7 +661,7 @@
     saveCurrentRun() {
       if (this.state !== 'playing' || !this.player || this.player.hp <= 0) return;
       const payload = {
-        v: 1,
+        v: 2,
         charId: this.player.id,
         wave: Math.max(1, this.wave),
         bossEncounter: this.bossEncounter,
@@ -651,6 +669,8 @@
         kills: this.kills,
         hp: Math.max(1, Math.ceil(this.player.hp)),
         ultCharge: Math.round(this.player.ultCharge),
+        secondChances: Math.max(0, this.secondChances || 0),
+        usedMasterPanel: Boolean(this.usedMasterPanel),
         brokeRecord: Boolean(this.runBrokeRecord),
         savedAt: Date.now()
       };
@@ -737,10 +757,21 @@
           self.ui.closeShop();
           self.ui.closeAuthModal();
           self.ui.closeLeaderboard();
+          self.ui.closeMasterModal();
+          return;
+        }
+
+        if (self.state === 'story' && (code === 'Escape' || code === 'Space' || code === 'Enter')) {
+          e.preventDefault();
+          self.ui.advanceOrSkipStory();
           return;
         }
 
         if ((code === 'Escape' || code === 'KeyP') && self.state === 'playing') {
+          if (self.pausedForModal) {
+            self.ui.closeMasterModal();
+            return;
+          }
           e.preventDefault();
           self.togglePause();
           return;
@@ -1084,7 +1115,7 @@
       rootStyle.setProperty('--app-h', this.viewHeight + 'px');
 
       const menuScale = this.viewHeight < 540
-        ? Math.max(0.58, Math.min(1, Math.min((this.viewHeight - 10) / 374, (this.viewWidth - 20) / 760)))
+        ? Math.max(0.54, Math.min(1, Math.min((this.viewHeight - 10) / 366, (this.viewWidth - 20) / 840)))
         : 1;
       const mobileScale = Math.max(0.66, Math.min(1.04, Math.min(this.viewHeight / 385, this.viewWidth / 820)));
       this.mobileScale = mobileScale;
@@ -1108,16 +1139,39 @@
       this._checkOrientation();
     }
 
-    startGame(charId, savedRun) {
+    startGame(charId, savedRun, options) {
       NB.sound.init();
       let targetChar = (savedRun && savedRun.charId) || charId || this.selectedCharId;
       if (!this.isCharacterUnlocked(targetChar)) {
         targetChar = 'andrey';
       }
       this.selectedCharId = targetChar;
+
+      if (!savedRun && !(options && options.skipStory)) {
+        this._pendingStart = { charId: targetChar, options: options || {} };
+        this.state = 'story';
+        this.pausedByUser = false;
+        this.pausedForModal = false;
+        this.ui.showStoryIntro(NB.CONFIG.STORY_TEXT);
+        return;
+      }
+
+      this._beginGameplay(targetChar, savedRun, options);
+    }
+
+    finishStoryIntro() {
+      if (this.state !== 'story') return;
+      const pending = this._pendingStart || { charId: this.selectedCharId, options: {} };
+      this._pendingStart = null;
+      this._beginGameplay(pending.charId, null, pending.options);
+    }
+
+    _beginGameplay(charId, savedRun, options) {
+      this.selectedCharId = charId || this.selectedCharId;
       this.arena.resetDecals();
       this.pausedByUser = false;
       this.pausedForModal = false;
+      this.manualLocationOverride = false;
 
       // Автоматический вход в полный экран и фиксация горизонтальной ориентации на поддерживаемых смартфонах (Android)
       if (this.isTouchDevice) {
@@ -1137,12 +1191,17 @@
         }
       }
 
+      const startWave = savedRun ? Math.max(1, savedRun.wave || 1) : ((options && options.startWave) || 1);
+      const startLoc = Math.floor((startWave - 1) / (NB.CONFIG.BOSS_EVERY_N_WAVES || 7)) % 4;
+      this.arena.setLocation(startLoc);
+
       this.player = new NB.Entities.Player(
         this.selectedCharId,
         this.arena.width / 2,
         this.arena.height / 2,
         this.upgrades[this.selectedCharId] || 0
       );
+      this.arena.resolveCircle(this.player);
       this.runCoins = 0;
 
       this.bullets = [];
@@ -1159,19 +1218,22 @@
       this.fireballs = [];
       this.fireZones = [];
       this.foxes = [];
+      this.taserEffects = [];
+      this.droneSwarm = null;
+      this.nektoEffect = null;
       this.lastKillerKind = 'boris';
+      this.lastKillerIsBoss = false;
 
       if (savedRun) {
         this.score = savedRun.score || 0;
         this.kills = savedRun.kills || 0;
         this.wave = Math.max(0, (savedRun.wave || 1) - 1);
         this.bossEncounter = Math.max(0, savedRun.bossEncounter || 0);
+        this.secondChances = Math.max(0, savedRun.secondChances || 0);
+        this.usedMasterPanel = Boolean(savedRun.usedMasterPanel);
         this.runBrokeRecord = Boolean(savedRun.brokeRecord);
-        // Если восстанавливаем боссовую волну, счётчик встреч с боссом уменьшим на 1 перед _startNextWave
-        const isSavedBossWave = savedRun.wave % NB.CONFIG.FIREMAN.bossWaveInterval === 0 ||
-          savedRun.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0 ||
-          savedRun.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0;
-        if (isSavedBossWave && this.bossEncounter > 0) {
+        const bossInterval = NB.CONFIG.BOSS_EVERY_N_WAVES || 7;
+        if (savedRun.wave % bossInterval === 0 && this.bossEncounter > 0) {
           this.bossEncounter -= 1;
         }
         this.player.applyWaveScaling(savedRun.wave, false);
@@ -1182,9 +1244,14 @@
       } else {
         this.score = 0;
         this.kills = 0;
-        this.wave = 0;
-        this.bossEncounter = 0;
+        this.wave = Math.max(0, startWave - 1);
+        this.bossEncounter = Math.floor(this.wave / (NB.CONFIG.BOSS_EVERY_N_WAVES || 7));
+        this.secondChances = 0;
+        this.usedMasterPanel = Boolean(options && options.fromMaster);
         this.runBrokeRecord = false;
+        if (startWave > 1) {
+          this.player.applyWaveScaling(startWave, true);
+        }
       }
 
       this.damageFlash = 0;
@@ -1230,21 +1297,39 @@
     }
 
     _getWaveEnemyCount(wave) {
-      // Волны 1–3 — только Борисы (динамичный темп до Босса-Бориса); с 4-й волны подключаются Желчеплюи
       if (wave === 1) return 7;
-      if (wave === 2) return 11;
-      if (wave === 3) return 14;
-      const baseCount = 12 + (wave - 3) * 3;
-      // На волне Машиниста (8, 16, 24...) сильно снижаем число обычных врагов ради дуэли с боссом
-      if (wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0) {
-        return Math.max(8, Math.round(baseCount * 0.38));
+      if (wave === 2) return 10;
+      if (wave === 3) return 13;
+      const baseCount = 11 + (wave - 3) * 2.5;
+      // На волне Товарняка (21, 49...) снижаем число обычных врагов ради дуэли с боссом
+      const bossInterval = NB.CONFIG.BOSS_EVERY_N_WAVES || 7;
+      if (wave % bossInterval === 0 && (Math.floor(wave / bossInterval) % 4) === 3) {
+        return Math.max(8, Math.round(baseCount * 0.42));
       }
-      return baseCount;
+      return Math.round(baseCount);
     }
 
     _startNextWave() {
       const completedWave = this.wave;
       this.wave += 1;
+      const bossInterval = NB.CONFIG.BOSS_EVERY_N_WAVES || 7;
+
+      // После каждого босса (волны 8, 15, 22, 29...) переключаем локацию арены
+      const chapter = Math.floor((this.wave - 1) / bossInterval) % 4;
+      let locationChanged = false;
+      if (!this.manualLocationOverride && this.arena.locationIndex !== chapter) {
+        this.arena.setLocation(chapter);
+        this.puddles = [];
+        this.fireZones = [];
+        this.spits = [];
+        this.fireballs = [];
+        if (this.player) this.arena.resolveCircle(this.player);
+        for (let i = 0; i < this.foxes.length; i++) {
+          this.arena.resolveCircle(this.foxes[i]);
+        }
+        locationChanged = true;
+      }
+      this.manualLocationOverride = false;
 
       // Пропорциональное усиление HP и урона игрока с каждой новой волной
       if (this.player) {
@@ -1255,57 +1340,57 @@
         }
       }
 
-      // Проверяем прохождение 10-й волны для постоянной разблокировки Тёмы
       if (completedWave > (this.unlocks.maxWaveCompleted || 0)) {
         this.unlocks.maxWaveCompleted = completedWave;
-        if (completedWave >= NB.CONFIG.CHARACTERS.tema.unlockWave && !this.unlocks.tema) {
-          this.unlocks.tema = true;
-          NB.sound.playUnlock();
-          this.ui.showBanner('🦊 НОВЫЙ ГЕРОЙ ОТКРЫТ: ТЁМА!', false);
-        }
         this._saveUnlocks();
       }
 
-      const isFiremanWave = this.wave % NB.CONFIG.FIREMAN.bossWaveInterval === 0;
-      const isMachinistWave = !isFiremanWave && (this.wave % NB.CONFIG.MACHINIST.bossWaveInterval === 0);
-      const isBossWave = isFiremanWave || isMachinistWave || (this.wave % NB.CONFIG.ENEMY.bossEveryNWaves === 0);
+      const isBossWave = this.wave % bossInterval === 0;
+      const bossCycle = isBossWave ? (Math.floor(this.wave / bossInterval) % 4) : 0;
+      const isMachinistBossWave = isBossWave && bossCycle === 3;
       this.enemiesToSpawn = this._getWaveEnemyCount(this.wave);
-      this.spawnTimer = isMachinistWave ? 1.8 : 0.45;
+      this.spawnTimer = isMachinistBossWave ? 1.8 : 0.45;
 
       // Автосохранение в начале каждой волны
       this.saveCurrentRun();
 
       if (isBossWave) {
         this.bossEncounter += 1;
-        // 12, 24, 36 — Босс-Пожарник; 8, 16, 32 — Босс-Машинист; 6, 18 — Босс-Желчеплюй; 3, 9, 15 — Босс-Борис
+        // Цикл каждые 7 волн: 7 — Озверевший, 14 — Смрад, 21 — Товарняк, 28 — Пепелище
         let bossKind = 'boris';
-        let bannerText = '🥊 ВОЛНА ' + this.wave + ' — ВЫХОДИТ БОСС-БОРИС!';
-        if (isFiremanWave) {
-          bossKind = 'fireman';
-          bannerText = '🔥 ВОЛНА ' + this.wave + ' — БОСС-ПОЖАРНИК!';
-        } else if (isMachinistWave) {
-          bossKind = 'machinist';
-          bannerText = '🚂 ВОЛНА ' + this.wave + ' — БОСС-МАШИНИСТ!';
-        } else if (this.wave % 6 === 0) {
+        let bannerText = '🥊 ВОЛНА ' + this.wave + ' — ОЗВЕРЕВШИЙ!';
+        if (bossCycle === 2) {
           bossKind = 'zombotkin';
-          bannerText = '☣ ВОЛНА ' + this.wave + ' — БОСС-ЖЕЛЧЕПЛЮЙ!';
+          bannerText = '☣ ВОЛНА ' + this.wave + ' — СМРАД!';
+        } else if (bossCycle === 3) {
+          bossKind = 'machinist';
+          bannerText = '🚂 ВОЛНА ' + this.wave + ' — ТОВАРНЯК!';
+        } else if (bossCycle === 0) {
+          bossKind = 'fireman';
+          bannerText = '🔥 ВОЛНА ' + this.wave + ' — ПЕПЕЛИЩЕ!';
         }
         this._spawnEnemy(true, bossKind);
-        if (isFiremanWave) {
+        if (bossKind === 'fireman') {
           NB.sound.playFireBreath();
           NB.sound.playBossWarning();
-        } else if (isMachinistWave) {
+        } else if (bossKind === 'machinist') {
           NB.sound.playTrainHorn();
         } else {
           NB.sound.playBossWarning();
         }
         this.ui.showBanner(bannerText, true);
-      } else if (completedWave !== NB.CONFIG.CHARACTERS.tema.unlockWave) {
+      } else {
         NB.sound.playWaveStart();
-        this.ui.showBanner(
-          this.wave === 4 ? 'ВОЛНА 4 — ПОЯВИЛИСЬ ЖЕЛЧЕПЛЮИ!' : 'ВОЛНА ' + this.wave,
-          this.wave === 4
-        );
+        const locMeta = this.arena.getLocationMeta();
+        if (locationChanged) {
+          let newEnemyNote = '';
+          if (this.wave === 8) newEnemyNote = ' · ПОЯВИЛИСЬ ЖЕЛЧЕПЛЮИ!';
+          else if (this.wave === 15) newEnemyNote = ' · ПОЯВИЛИСЬ МАШИНИСТЫ!';
+          else if (this.wave === 22) newEnemyNote = ' · ПОЯВИЛИСЬ ВЫГОРЕВШИЕ!';
+          this.ui.showBanner(locMeta.icon + ' ЛОКАЦИЯ: ' + locMeta.name.toUpperCase() + newEnemyNote, true);
+        } else {
+          this.ui.showBanner('ВОЛНА ' + this.wave, false);
+        }
       }
     }
 
@@ -1342,14 +1427,17 @@
       }
 
       let kind = forcedKind || 'boris';
-      if (!isBoss && !forcedKind && this.wave >= NB.CONFIG.ZOMBOTKIN.minWave) {
-        let zCount = 0;
-        for (let i = 0; i < this.enemies.length; i++) {
-          if (this.enemies[i].kind === 'zombotkin' && !this.enemies[i].isBoss) zCount += 1;
-        }
-        const maxZombies = Math.max(1, Math.floor((8 + this.wave * 2) * 0.25));
-        if (zCount < maxZombies && Math.random() < NB.CONFIG.ZOMBOTKIN.spawnChance) {
-          kind = 'zombotkin';
+      if (!isBoss && !forcedKind) {
+        const specials = [];
+        if (this.wave >= NB.CONFIG.ZOMBOTKIN.minWave) specials.push('zombotkin');
+        if (this.wave >= NB.CONFIG.MACHINIST.minWave) specials.push('machinist');
+        if (this.wave >= NB.CONFIG.FIREMAN.minWave) specials.push('fireman');
+
+        if (specials.length > 0) {
+          const specialChance = Math.min(0.45, 0.24 + (specials.length - 1) * 0.09);
+          if (Math.random() < specialChance) {
+            kind = specials[Math.floor(Math.random() * specials.length)];
+          }
         }
       }
 
@@ -1449,6 +1537,11 @@
             this.spawnParticle(fx, fy, Math.cos(pa) * 110, Math.sin(pa) * 110, 3.5, '#34d399', 0.28);
           }
         }
+      } else if (ult.id === 'drones') {
+        NB.sound.playDrones();
+        this.addShake(9);
+        this.ui.showBanner('🐝 РОЙ ШМЕЛЕЙ — БАРЬЕР АКТИВЕН!', false);
+        this.droneSwarm = new NB.Entities.DroneSwarm(player, ult, dmgScale);
       }
     }
 
@@ -1501,12 +1594,14 @@
       }
 
       if (enemy.isBoss) {
+        this.secondChances += 1;
         this.addShake(16);
         this.hitStopTimer = 0.045;
         this.spawnText(enemy.x, enemy.y - 36, 'БОСС ПОВЕРЖЕН! +' + enemy.scoreValue, '#fde047', 24);
+        this.spawnText(enemy.x, enemy.y - 68, '+1 ✨ ВТОРОЙ ШАНС!', '#ffffff', 22);
         this.spawnText(enemy.x, enemy.y - 4, '+' + coinReward + ' 🪙', '#facc15', 22);
       } else {
-        this.spawnText(enemy.x, enemy.y - 24, 'НОКАУТ! +' + coinReward + '🪙', '#fb923c', 18);
+        this.spawnText(enemy.x, enemy.y - 24, 'ПОВЕРЖЕН! +' + coinReward + '🪙', '#fb923c', 18);
       }
 
       const burstCount = enemy.isBoss ? 22 : 8;
@@ -1558,11 +1653,131 @@
         isNewRecord: isNewRecord,
         charCfg: this.player.cfg,
         killerKind: this.lastKillerKind,
+        killerIsBoss: this.lastKillerIsBoss,
         coinsEarned: this.runCoins,
         coinsTotal: this.coins
       });
       this.ui.updateShop(this.coins, this.upgrades);
       this._scheduleCloudSync(true);
+    }
+
+    // ===== ВТОРОЙ ШАНС (НЕКТО) И МАСТЕР-ПАНЕЛЬ =====
+    acceptSecondChance() {
+      if (this.state !== 'revive_prompt' || !this.player || this.secondChances <= 0) return;
+      this.secondChances -= 1;
+      this.ui.hideRevivePrompt();
+      this.state = 'playing';
+      this.pausedByUser = false;
+      this.pausedForModal = false;
+      this._lastFrame = 0;
+
+      // Восстанавливаем энергию героя и даруем пару секунд защиты
+      this.player.hp = this.player.maxHp;
+      this.player.burnTicks = 0;
+      this.player.invulnTimer = 2.6;
+      this.player.ammo = this.player.cfg.weapon.magSize;
+      this.player.reloading = false;
+
+      // Очищаем опасные снаряды и зоны вокруг героя перед приземлением Некто
+      this.spits = [];
+      this.puddles = [];
+      this.fireballs = [];
+      this.fireZones = [];
+
+      this.nektoEffect = new NB.Entities.NektoDropEffect(this.player.x, this.player.y);
+      NB.sound.playNektoRevive();
+      this.addShake(16);
+      this.ui.showBanner('✨ НЕКТО ДАРУЕТ ВТОРОЙ ШАНС!', false);
+      this.saveCurrentRun();
+    }
+
+    declineSecondChance() {
+      if (this.state !== 'revive_prompt') return;
+      this.ui.hideRevivePrompt();
+      this._triggerGameOver();
+    }
+
+    masterJumpToWave(targetWave) {
+      if (!this.isMasterAccount()) return;
+      const w = Math.max(1, Math.min(999, Math.floor(Number(targetWave) || 1)));
+      this.usedMasterPanel = true;
+      this.ui.hidePause();
+      this.ui.hideRevivePrompt();
+      if (this.state !== 'playing' || !this.player) {
+        this._beginGameplay(this.selectedCharId, null, { skipStory: true, startWave: w, fromMaster: true });
+        return;
+      }
+
+      this.state = 'playing';
+      this.pausedByUser = false;
+      this.pausedForModal = false;
+      this.manualLocationOverride = false;
+      this.bullets = [];
+      this.enemies = [];
+      this.spits = [];
+      this.puddles = [];
+      this.fireballs = [];
+      this.fireZones = [];
+      this.taserEffects = [];
+      this.wave = w - 1;
+      this.bossEncounter = Math.floor(this.wave / (NB.CONFIG.BOSS_EVERY_N_WAVES || 7));
+      this.player.applyWaveScaling(w, true);
+      this.player.hp = this.player.maxHp;
+      this._startNextWave();
+    }
+
+    masterSetLocation(locIndex) {
+      if (!this.isMasterAccount()) return;
+      this.usedMasterPanel = true;
+      this.manualLocationOverride = true;
+      const meta = this.arena.setLocation(locIndex);
+      if (this.player) {
+        this.arena.resolveCircle(this.player);
+      }
+      for (let i = 0; i < this.enemies.length; i++) {
+        this.arena.resolveCircle(this.enemies[i]);
+      }
+      this.ui.showBanner(meta.icon + ' ЛОКАЦИЯ: ' + meta.name.toUpperCase(), false);
+    }
+
+    masterAction(act) {
+      if (!this.isMasterAccount()) return;
+      this.usedMasterPanel = true;
+      if (act === 'add_coins') {
+        this.coins += 500;
+        this._saveCoins();
+        this.ui.updateShop(this.coins, this.upgrades);
+        this.ui.showBanner('🪙 +500 МОНЕТ НАЧИСЛЕНО', false);
+        return;
+      }
+      if (this.state !== 'playing' || !this.player) return;
+
+      if (act === 'second_chance') {
+        this.secondChances += 1;
+        this.spawnText(this.player.x, this.player.y - 36, '+1 ✨ ШАНС', '#fef08a', 20);
+      } else if (act === 'full_ult') {
+        this.player.ultCharge = this.player.ultMax;
+        this.player.ultReadyNotified = true;
+        NB.sound.playUltimateReady();
+        this.spawnText(this.player.x, this.player.y - 36, '⚡ СИЛА 100%', '#fde047', 20);
+      } else if (act === 'full_hp') {
+        this.player.hp = this.player.maxHp;
+        this.player.burnTicks = 0;
+        this.spawnText(this.player.x, this.player.y - 36, '❤️ HP 100%', '#4ade80', 20);
+      } else if (act === 'clear_wave') {
+        this.enemiesToSpawn = 0;
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const e = this.enemies[i];
+          if (!e.dead) {
+            e.dead = true;
+            this.onEnemyKilled(e, true);
+          }
+        }
+        this.enemies = [];
+      } else if (act === 'test_revive') {
+        if (this.secondChances <= 0) this.secondChances = 1;
+        this.player.hp = 0;
+      }
     }
 
     _clampCamera() {
@@ -1634,10 +1849,10 @@
       this.camera.y += (targetCamY - this.camera.y) * Math.min(1, dt * camFollow);
       this._clampCamera();
 
-      // Спавн врагов текущей волны (во время боя с Машинистом спавн сильно замедлен и ограничен)
+      // Спавн врагов текущей волны (во время боя с Товарняком спавн сильно замедлен и ограничен)
       let hasMachinistBoss = false;
       for (let i = 0; i < this.enemies.length; i++) {
-        if (this.enemies[i].kind === 'machinist' && !this.enemies[i].dead) {
+        if (this.enemies[i].kind === 'machinist' && this.enemies[i].isBoss && !this.enemies[i].dead) {
           hasMachinistBoss = true;
           break;
         }
@@ -1808,13 +2023,36 @@
         if (this.fireZones[i].dead) this.fireZones.splice(i, 1);
       }
 
-      // Степные лисицы корсаки (союзники Тёмы)
+      // Степные лисицы корсаки (союзники Корсака)
       for (let i = this.foxes.length - 1; i >= 0; i--) {
         this.foxes[i].update(dt, this.player, this.arena, this);
         if (this.foxes[i].dead) this.foxes.splice(i, 1);
       }
 
+      // Конусные разряды шокера, рой дронов-шмелей и анимация приземления Некто
+      for (let i = this.taserEffects.length - 1; i >= 0; i--) {
+        this.taserEffects[i].update(dt);
+        if (this.taserEffects[i].dead) this.taserEffects.splice(i, 1);
+      }
+
+      if (this.droneSwarm) {
+        this.droneSwarm.update(dt, this.player, this);
+        if (this.droneSwarm.dead) this.droneSwarm = null;
+      }
+
+      if (this.nektoEffect) {
+        this.nektoEffect.update(dt, this.arena, this);
+        if (this.nektoEffect.dead) this.nektoEffect = null;
+      }
+
       if (this.player.hp <= 0) {
+        if (this.secondChances > 0) {
+          this.state = 'revive_prompt';
+          this.input.mouseDown = false;
+          this._resetTouchInput();
+          this.ui.showRevivePrompt(this.secondChances);
+          return;
+        }
         this._triggerGameOver();
         return;
       }
@@ -1826,7 +2064,15 @@
           break;
         }
       }
-      this.ui.updateHud(this.player, this.wave, this.score, this.enemies.length + this.enemiesToSpawn, activeBoss);
+      this.ui.updateHud(
+        this.player,
+        this.wave,
+        this.score,
+        this.enemies.length + this.enemiesToSpawn,
+        activeBoss,
+        this.secondChances,
+        this.arena.getLocationMeta()
+      );
     }
 
     _render() {
@@ -1868,7 +2114,11 @@
         puddles: this.puddles,
         fireballs: this.fireballs,
         fireZones: this.fireZones,
-        foxes: this.foxes
+        foxes: this.foxes,
+        taserEffects: this.taserEffects,
+        droneSwarm: this.droneSwarm,
+        nektoEffect: this.nektoEffect,
+        locationMeta: this.arena.getLocationMeta()
       };
 
       // 2.2. Токсичные жёлтые лужи Босса-Желчеплюя и горящие очаги Босса-Пожарника
@@ -1950,9 +2200,15 @@
         ctx.restore();
       }
 
-      // 5.5. Пирожки Андрея, жёлтые плевки и три BMW E60 братвы Лёхи
+      // 5.5. Пирожки, плевки, огненные шары, BMW E60, конус шокера, рой дронов и Некто
       for (let i = 0; i < this.pies.length; i++) {
         NB.Sprites.drawPie(ctx, this.pies[i]);
+      }
+      for (let i = 0; i < this.taserEffects.length; i++) {
+        NB.Sprites.drawTaserCone(ctx, this.taserEffects[i]);
+      }
+      if (this.droneSwarm && !this.droneSwarm.dead) {
+        NB.Sprites.drawDroneSwarm(ctx, this.droneSwarm, this.time);
       }
       for (let i = 0; i < this.spits.length; i++) {
         NB.Sprites.drawSpitProjectile(ctx, this.spits[i]);
@@ -1964,6 +2220,9 @@
         if (this.bmwCars[i].delay <= 0) {
           NB.Sprites.drawBmwE60(ctx, this.bmwCars[i]);
         }
+      }
+      if (this.nektoEffect && !this.nektoEffect.dead) {
+        NB.Sprites.drawNektoEffect(ctx, this.nektoEffect, this.time);
       }
 
       // 6. Пули и частицы

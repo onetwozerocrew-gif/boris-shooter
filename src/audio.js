@@ -133,6 +133,11 @@
         // Упругий щелчок тетивы и свист стрелы
         this._playTone('triangle', 340, 120, 0.11, 0.18);
         this._playNoise(0.12, 'bandpass', 2400, 950, 0.14);
+      } else if (kind === 'taser') {
+        // Треск мощного электрошокера Шмеля
+        this._playTone('sawtooth', 780, 220, 0.12, 0.17);
+        this._playTone('square', 1240, 420, 0.09, 0.1, 0.02);
+        this._playNoise(0.13, 'highpass', 2600, 1200, 0.16);
       } else {
         // Звонкий пистолет/револьвер Лёхи
         this._playNoise(0.13, 'bandpass', 1650, 320, 0.24);
@@ -341,6 +346,30 @@
       this._playNoise(0.34, 'bandpass', 950, 260, 0.24);
       this._playTone('sawtooth', 260, 95, 0.28, 0.14, 0);
       this._playTone('triangle', 520, 180, 0.18, 0.1, 0.04);
+    }
+
+    playDrones() {
+      if (!this._canPlay()) return;
+      // Старт роя дронов-шмелей
+      this._playTone('sawtooth', 210, 460, 0.25, 0.16);
+      this._playTone('triangle', 620, 940, 0.22, 0.14, 0.08);
+      this._playNoise(0.24, 'bandpass', 1500, 2400, 0.13);
+    }
+
+    playDroneBlock() {
+      if (!this._canPlay()) return;
+      // Короткий электронный перехват снаряда барьером дронов
+      this._playTone('sine', 1120, 640, 0.06, 0.11);
+      this._playNoise(0.05, 'highpass', 3000, 1800, 0.09);
+    }
+
+    playNektoRevive() {
+      if (!this._canPlay()) return;
+      // Светлый небесный аккорд и ударная волна импульса Некто
+      this._playTone('sine', 523, 1046, 0.45, 0.22);
+      this._playTone('triangle', 659, 1318, 0.45, 0.18, 0.04);
+      this._playTone('sine', 160, 46, 0.42, 0.24, 0.12);
+      this._playNoise(0.36, 'lowpass', 1200, 180, 0.22, 0.1);
     }
   }
 
