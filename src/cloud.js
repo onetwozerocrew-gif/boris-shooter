@@ -292,6 +292,7 @@ const cloudApi = {
     const savedRun = (payload && payload.savedRun && typeof payload.savedRun === 'object')
       ? payload.savedRun
       : null;
+    const season = String((payload && payload.season) || (NB.CONFIG && NB.CONFIG.SEASON) || 'v21').slice(0, 16);
 
     try {
       await setDoc(doc(db, 'profiles', uid), {
@@ -303,6 +304,7 @@ const cloudApi = {
         heroStats,
         unlocks,
         savedRun,
+        season,
         updatedAt: serverTimestamp()
       });
 

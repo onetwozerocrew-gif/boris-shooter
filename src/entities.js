@@ -683,25 +683,26 @@
       this.isBoss = Boolean(isBoss);
       this.kind = kind || 'boris';
 
+      const waveDmgScale = 1 + Math.max(0, wave - 1) * 0.022;
       if (this.kind === 'fireman') {
         const fCfg = NB.CONFIG.FIREMAN;
         if (this.isBoss) {
           const enc = Math.max(1, Math.floor((wave - 28) / 28) + 1);
           this.radius = fCfg.bossRadius;
           this.maxHp = Math.round(fCfg.bossBaseHp + (enc - 1) * fCfg.bossHpPerEncounter);
-          this.speed = Math.min(255, fCfg.bossBaseSpeed + (enc - 1) * 12);
-          this.damage = fCfg.bossContactDamage;
-          this.fireballDamage = fCfg.bossFireballDamage;
+          this.speed = Math.min(265, fCfg.bossBaseSpeed + (enc - 1) * 12);
+          this.damage = Math.round(fCfg.bossContactDamage * (1 + (enc - 1) * 0.15));
+          this.fireballDamage = Math.round(fCfg.bossFireballDamage * (1 + (enc - 1) * 0.15));
           this.scoreValue = fCfg.bossScore;
-          this.fireCooldown = 1.1;
+          this.fireCooldown = 1.0;
         } else {
           this.radius = fCfg.radius || 17;
           this.maxHp = Math.round(fCfg.baseHp + Math.max(0, wave - fCfg.minWave) * fCfg.hpPerWave);
           this.speed = Math.min(fCfg.maxSpeed, fCfg.baseSpeed + Math.max(0, wave - fCfg.minWave) * fCfg.speedPerWave + Math.random() * 14);
-          this.damage = fCfg.contactDamage;
-          this.fireballDamage = fCfg.fireballDamage;
+          this.damage = Math.round(fCfg.contactDamage * (1 + Math.max(0, wave - fCfg.minWave) * 0.025));
+          this.fireballDamage = Math.round(fCfg.fireballDamage * (1 + Math.max(0, wave - fCfg.minWave) * 0.025));
           this.scoreValue = fCfg.score;
-          this.fireCooldown = 1.4 + Math.random() * 0.8;
+          this.fireCooldown = 1.3 + Math.random() * 0.8;
         }
         this.strafeFlipTimer = 1.6;
       } else if (this.kind === 'machinist') {
@@ -710,21 +711,21 @@
           const enc = Math.max(1, Math.floor((wave - 21) / 28) + 1);
           this.radius = mCfg.bossRadius;
           this.maxHp = Math.round(mCfg.bossBaseHp + (enc - 1) * mCfg.bossHpPerEncounter);
-          this.speed = Math.min(115, mCfg.bossBaseSpeed + (enc - 1) * 5);
-          this.damage = mCfg.bossMeleeDamage;
-          this.trainDamage = mCfg.bossTrainDamage;
+          this.speed = Math.min(120, mCfg.bossBaseSpeed + (enc - 1) * 6);
+          this.damage = Math.round(mCfg.bossMeleeDamage * (1 + (enc - 1) * 0.15));
+          this.trainDamage = Math.round(mCfg.bossTrainDamage * (1 + (enc - 1) * 0.12));
           this.trainSpeed = mCfg.bossTrainSpeed;
           this.scoreValue = mCfg.bossScore;
-          this.trainCooldown = 2.6;
+          this.trainCooldown = 2.4;
         } else {
           this.radius = mCfg.radius || 27;
           this.maxHp = Math.round(mCfg.baseHp + Math.max(0, wave - mCfg.minWave) * mCfg.hpPerWave);
           this.speed = Math.min(mCfg.maxSpeed, mCfg.baseSpeed + Math.max(0, wave - mCfg.minWave) * mCfg.speedPerWave + Math.random() * 10);
-          this.damage = mCfg.meleeDamage;
-          this.trainDamage = mCfg.ramDamage;
+          this.damage = Math.round(mCfg.meleeDamage * (1 + Math.max(0, wave - mCfg.minWave) * 0.025));
+          this.trainDamage = Math.round(mCfg.ramDamage * (1 + Math.max(0, wave - mCfg.minWave) * 0.025));
           this.trainSpeed = mCfg.ramSpeed;
           this.scoreValue = mCfg.score;
-          this.trainCooldown = 2.8 + Math.random() * 1.4;
+          this.trainCooldown = 2.6 + Math.random() * 1.4;
         }
         this.trainDirX = 1;
         this.trainDirY = 0;
@@ -736,15 +737,15 @@
         if (this.isBoss) {
           const enc = Math.max(1, Math.floor((wave - 14) / 28) + 1);
           this.maxHp = Math.round(zCfg.bossBaseHp + (enc - 1) * zCfg.bossHpPerEncounter);
-          this.speed = Math.min(185, zCfg.bossBaseSpeed + (enc - 1) * 10);
-          this.damage = zCfg.contactDamage + 4;
-          this.spitDamage = zCfg.bossSpitDamage;
+          this.speed = Math.min(190, zCfg.bossBaseSpeed + (enc - 1) * 10);
+          this.damage = Math.round((zCfg.contactDamage + 4) * (1 + (enc - 1) * 0.15));
+          this.spitDamage = Math.round(zCfg.bossSpitDamage * (1 + (enc - 1) * 0.15));
           this.scoreValue = zCfg.bossScore;
         } else {
           this.maxHp = Math.round(zCfg.baseHp + Math.max(0, wave - zCfg.minWave) * zCfg.hpPerWave);
           this.speed = Math.min(zCfg.maxSpeed, zCfg.baseSpeed + Math.max(0, wave - zCfg.minWave) * zCfg.speedPerWave + Math.random() * 12);
-          this.damage = zCfg.contactDamage;
-          this.spitDamage = zCfg.spitDamage;
+          this.damage = Math.round(zCfg.contactDamage * (1 + Math.max(0, wave - zCfg.minWave) * 0.022));
+          this.spitDamage = Math.round(zCfg.spitDamage * (1 + Math.max(0, wave - zCfg.minWave) * 0.022));
           this.scoreValue = zCfg.score;
         }
         this.spitCooldown = 1.0 + Math.random() * 0.9;
@@ -756,13 +757,13 @@
         if (this.isBoss) {
           const enc = Math.max(1, Math.floor((wave - 7) / 28) + 1);
           this.maxHp = Math.round(cfg.bossBaseHp + (enc - 1) * cfg.bossHpPerEncounter);
-          this.speed = Math.min(230, cfg.bossBaseSpeed + (enc - 1) * 12);
-          this.damage = Math.round(cfg.bossDamage + (enc - 1) * 3);
+          this.speed = Math.min(235, cfg.bossBaseSpeed + (enc - 1) * 12);
+          this.damage = Math.round(cfg.bossDamage * (1 + (enc - 1) * 0.18));
           this.scoreValue = cfg.bossScore;
         } else {
           this.maxHp = Math.round(cfg.baseHp + (wave - 1) * cfg.hpPerWave);
           this.speed = Math.min(cfg.maxSpeed, cfg.baseSpeed + (wave - 1) * cfg.speedPerWave + Math.random() * 16);
-          this.damage = Math.round(cfg.baseDamage + (wave - 1) * cfg.damagePerWave);
+          this.damage = Math.round((cfg.baseDamage + (wave - 1) * cfg.damagePerWave) * (wave > 7 ? waveDmgScale * 0.85 : 1));
           this.scoreValue = cfg.score;
         }
       }
@@ -1295,7 +1296,8 @@
         if (this.stateTimer <= 0) {
           this._fireSpit(player, game);
           this.state = 'chase';
-          this.spitCooldown = this.isBoss ? 1.85 : zCfg.spitCooldown;
+          const sp = NB.CONFIG.ZOMBOTKIN;
+        this.spitCooldown = this.isBoss ? 1.7 : sp.spitCooldown;
         }
       } else {
         // Подходит на дистанцию плевка, а вблизи слегка смещается вбок
@@ -1416,6 +1418,10 @@
     }
 
     takeDamage(dmg, knockback, dirX, dirY, isCrit, game, fromUlt) {
+      // Урон всех супер-способностей по боссам снижен на 50%
+      if (this.isBoss && fromUlt) {
+        dmg = Math.max(1, Math.round(dmg * (NB.CONFIG.BOSS_ULT_DAMAGE_MULT || 0.5)));
+      }
       this.hp -= dmg;
       this.hitFlash = 0.1;
 

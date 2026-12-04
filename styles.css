@@ -2610,11 +2610,59 @@ body.touch-mode .chance-pill .pill-value {
 
 @media (max-height: 540px) {
   .story-card,
-  .revive-card,
-  .master-card {
+  .revive-card {
     transform: scale(var(--menu-scale, 1));
     transform-origin: center center;
     padding: 12px 16px;
+  }
+  .master-card {
+    max-width: 740px;
+    width: calc(100% - 16px);
+    max-height: calc(var(--app-h, 100vh) - 12px);
+    overflow-y: auto;
+    padding: 8px 12px;
+    border-radius: 14px;
+    border-width: 3px;
+  }
+  .master-card .shop-header {
+    margin-bottom: 2px;
+  }
+  .master-card .shop-title {
+    font-size: 15px;
+  }
+  .master-card .shop-sub {
+    display: none;
+  }
+  .master-section {
+    margin-top: 5px;
+  }
+  .master-label {
+    font-size: 9px;
+    margin-bottom: 3px;
+  }
+  .master-grid {
+    gap: 4px;
+  }
+  .master-actions-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .master-card .comic-btn.small {
+    padding: 4px 5px;
+    font-size: 9.5px;
+    line-height: 1.1;
+    border-width: 2px;
+    border-radius: 8px;
+    box-shadow: 0 2px 0 var(--ink);
+  }
+  .master-custom-row {
+    margin-top: 4px;
+    gap: 6px;
+  }
+  .master-custom-row input {
+    width: 66px;
+    padding: 3px 7px;
+    font-size: 11px;
+    border-width: 2px;
   }
   .story-text {
     min-height: 76px;
@@ -2633,7 +2681,54 @@ body.touch-mode .chance-pill .pill-value {
   .revive-text {
     font-size: 11.5px;
   }
-  .master-grid {
-    gap: 5px;
-  }
+}
+
+/* Титр перехода между локациями */
+.location-banner {
+  position: fixed;
+  top: 26%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.92);
+  z-index: 35;
+  pointer-events: none;
+  text-align: center;
+  background: rgba(8, 11, 22, 0.92);
+  border: 3.5px solid var(--loc-accent, #fde047);
+  border-radius: 18px;
+  padding: 12px 26px;
+  box-shadow: 0 8px 0 var(--ink), 0 0 36px color-mix(in srgb, var(--loc-accent, #fde047) 40%, transparent);
+  opacity: 0;
+}
+
+.location-banner.show {
+  animation: locCardAnim 2.8s ease forwards;
+}
+
+@keyframes locCardAnim {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(0.86); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(0.96); }
+}
+
+.loc-chapter {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: var(--loc-accent, #fde047);
+  margin-bottom: 2px;
+}
+
+.loc-title {
+  font-family: "Arial Black", "Trebuchet MS", sans-serif;
+  font-size: clamp(20px, 3vw, 28px);
+  color: #ffffff;
+  text-shadow: 0 3px 0 var(--ink);
+}
+
+.loc-sub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #cbd5e1;
 }

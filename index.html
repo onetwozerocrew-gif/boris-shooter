@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="assets/portraits/boris.jpg" />
   <title>Тёмный город — Top-Down Шутер</title>
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -78,7 +78,7 @@
         <span><b>Сила / ⚡ / R</b> — сила, рывок, перезарядка</span>
       </div>
     </div>
-    <div id="app-version" class="app-version" aria-label="Версия игры">v2.0</div>
+    <div id="app-version" class="app-version" aria-label="Версия игры">v2.1</div>
   </section>
 
   <!-- ИГРОВОЙ HUD -->
@@ -115,7 +115,6 @@
           <span class="pill-label">СЧЁТ</span>
           <span id="score-num" class="pill-value">0</span>
         </div>
-        <button id="btn-master-hud" type="button" class="comic-btn small btn-master hidden" title="Мастер-панель">🛠️</button>
         <button type="button" class="comic-btn small btn-fullscreen" title="Полный экран" aria-label="Полный экран">⛶</button>
         <button id="btn-pause" type="button" class="comic-btn small btn-pause" title="Пауза [Esc / P]" aria-label="Пауза">⏸</button>
       </div>
@@ -123,6 +122,13 @@
 
     <!-- Баннер новой волны / босса -->
     <div id="wave-banner" class="wave-banner hidden">ВОЛНА 1</div>
+
+    <!-- Кинематографичный титр смены локации -->
+    <div id="location-banner" class="location-banner hidden">
+      <div id="loc-chapter" class="loc-chapter">ГЛАВА II</div>
+      <div id="loc-title" class="loc-title">🏭 ПРОМЗОНА</div>
+      <div id="loc-sub" class="loc-sub">Впереди: Желчеплюи и Смрад</div>
+    </div>
 
     <!-- Активные временные бонусы -->
     <div id="buffs-bar" class="buffs-bar"></div>
@@ -370,7 +376,7 @@
 
       <div class="master-section">
         <div class="master-label">ДЕЙСТВИЯ В БОЮ</div>
-        <div class="master-grid">
+        <div class="master-grid master-actions-grid">
           <button type="button" class="comic-btn small success" data-master-act="second_chance">+1 ✨ Шанс</button>
           <button type="button" class="comic-btn small primary" data-master-act="full_ult">⚡ Сила 100%</button>
           <button type="button" class="comic-btn small success" data-master-act="full_hp">❤️ Полное HP</button>
@@ -438,15 +444,15 @@
   </section>
 
   <!-- Подключаем модули игры (работает напрямую через file:// без сборки) -->
-  <script src="src/config.js?v=20"></script>
-  <script src="src/audio.js?v=20"></script>
-  <script src="src/sprites.js?v=20"></script>
-  <script src="src/arena.js?v=20"></script>
-  <script src="src/lighting.js?v=20"></script>
-  <script src="src/entities.js?v=20"></script>
-  <script src="src/game.js?v=20"></script>
-  <script src="src/ui.js?v=20"></script>
-  <script src="src/main.js?v=20"></script>
-  <script type="module" src="src/cloud.js?v=20"></script>
+  <script src="src/config.js?v=21"></script>
+  <script src="src/audio.js?v=21"></script>
+  <script src="src/sprites.js?v=21"></script>
+  <script src="src/arena.js?v=21"></script>
+  <script src="src/lighting.js?v=21"></script>
+  <script src="src/entities.js?v=21"></script>
+  <script src="src/game.js?v=21"></script>
+  <script src="src/ui.js?v=21"></script>
+  <script src="src/main.js?v=21"></script>
+  <script type="module" src="src/cloud.js?v=21"></script>
 </body>
 </html>

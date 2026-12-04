@@ -38,6 +38,21 @@
       this.lastKillerKind = 'boris';
       this.lastKillerIsBoss = false;
       this._pendingStart = null;
+      this.locTransition = {
+        active: false,
+        timer: 0,
+        fadeIn: 0.52,
+        hold: 0.16,
+        fadeOut: 0.78,
+        targetLoc: 0,
+        switched: false,
+        onSwitched: null,
+        accent: '#38bdf8',
+        icon: '🏙️',
+        chapter: 'ГЛАВА I',
+        title: 'НОЧНОЙ ДВОР',
+        subtitle: ''
+      };
 
       this.camera = { x: 0, y: 0, shake: 0, shakeX: 0, shakeY: 0 };
       this.zoom = 1;
@@ -119,20 +134,59 @@
       requestAnimationFrame(this._boundLoop);
     }
 
-    // ===== ФОНОВЫЕ ЧАСТИЦЫ И ХИТМАРКЕР =====
+    // ===== ФОНОВЫЕ ЧАСТИЦЫ И ПЕРЕХОД ЛОКАЦИЙ =====
     _initAmbientParticles() {
-      const count = this.isTouchDevice ? 32 : 55;
+      const loc = this.arena ? this.arena.locationIndex : 0;
+      const baseCount = this.isTouchDevice ? 30 : 52;
+      const count = loc === 0 ? baseCount : Math.round(baseCount * 0.8);
       const w = Math.max(320, this.viewWidth || window.innerWidth);
       const h = Math.max(240, this.viewHeight || window.innerHeight);
       this.ambientDrops = [];
       for (let i = 0; i < count; i++) {
-        this.ambientDrops.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          len: 8 + Math.random() * 10,
-          speed: 310 + Math.random() * 170,
-          alpha: 0.14 + Math.random() * 0.18
-        });
+        if (loc === 1) {
+          // Ядовитые споры промзоны
+          this.ambientDrops.push({
+            kind: 'spore',
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: 1.5 + Math.random() * 2.4,
+            speed: 22 + Math.random() * 26,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.16 + Math.random() * 0.24
+          });
+        } else if (loc === 2) {
+          // Искры ж/д депо
+          this.ambientDrops.push({
+            kind: 'spark',
+            x: Math.random() * w,
+            y: Math.random() * h,
+            len: 4 + Math.random() * 7,
+            speed: 75 + Math.random() * 90,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.2 + Math.random() * 0.32
+          });
+        } else if (loc === 3) {
+          // Восходящий пепел и угли выжженного квартала
+          this.ambientDrops.push({
+            kind: 'ember',
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: 1.3 + Math.random() * 2.6,
+            speed: 48 + Math.random() * 68,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.24 + Math.random() * 0.36
+          });
+        } else {
+          // Холодный ночной дождь
+          this.ambientDrops.push({
+            kind: 'rain',
+            x: Math.random() * w,
+            y: Math.random() * h,
+            len: 8 + Math.random() * 10,
+            speed: 310 + Math.random() * 170,
+            alpha: 0.14 + Math.random() * 0.18
+          });
+        }
       }
     }
 
@@ -141,14 +195,41 @@
       const h = Math.max(1, this.viewHeight);
       for (let i = 0; i < this.ambientDrops.length; i++) {
         const d = this.ambientDrops[i];
-        d.x -= 0.22 * d.speed * dt;
-        d.y += d.speed * dt;
-        if (d.y > h + 20) {
-          d.y = -20;
-          d.x = Math.random() * (w + 120);
-        }
-        if (d.x < -20) {
-          d.x += w + 40;
+        if (d.kind === 'spore') {
+          d.phase += dt * 1.9;
+          d.x += Math.sin(d.phase) * 18 * dt;
+          d.y -= d.speed * dt;
+          if (d.y < -16) {
+            d.y = h + 16;
+            d.x = Math.random() * w;
+          }
+        } else if (d.kind === 'spark') {
+          d.phase += dt * 3.2;
+          d.x += (38 + Math.cos(d.phase) * 14) * dt;
+          d.y += d.speed * dt;
+          if (d.y > h + 16) {
+            d.y = -16;
+            d.x = Math.random() * w;
+          }
+          if (d.x > w + 16) d.x -= w + 32;
+        } else if (d.kind === 'ember') {
+          d.phase += dt * 2.5;
+          d.x += Math.sin(d.phase) * 28 * dt;
+          d.y -= d.speed * dt;
+          if (d.y < -16) {
+            d.y = h + 16;
+            d.x = Math.random() * w;
+          }
+        } else {
+          d.x -= 0.22 * d.speed * dt;
+          d.y += d.speed * dt;
+          if (d.y > h + 20) {
+            d.y = -20;
+            d.x = Math.random() * (w + 120);
+          }
+          if (d.x < -20) {
+            d.x += w + 40;
+          }
         }
       }
     }
@@ -156,16 +237,155 @@
     _drawAmbientParticles(ctx) {
       if (!this.ambientDrops.length) return;
       ctx.save();
-      ctx.lineWidth = 1.15;
       ctx.lineCap = 'round';
       for (let i = 0; i < this.ambientDrops.length; i++) {
         const d = this.ambientDrops[i];
-        ctx.strokeStyle = 'rgba(148, 197, 255, ' + d.alpha + ')';
+        if (d.kind === 'spore') {
+          ctx.fillStyle = 'rgba(163, 230, 53, ' + d.alpha + ')';
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (d.kind === 'spark') {
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = 'rgba(251, 146, 60, ' + d.alpha + ')';
+          ctx.beginPath();
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - d.len * 0.45, d.y - d.len);
+          ctx.stroke();
+        } else if (d.kind === 'ember') {
+          ctx.fillStyle = (i % 3 === 0)
+            ? 'rgba(253, 224, 71, ' + d.alpha + ')'
+            : 'rgba(249, 115, 22, ' + d.alpha + ')';
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.lineWidth = 1.15;
+          ctx.strokeStyle = 'rgba(148, 197, 255, ' + d.alpha + ')';
+          ctx.beginPath();
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - d.len * 0.22, d.y + d.len);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    _startLocationTransition(targetLoc, chapterNum, onSwitched) {
+      const locs = NB.CONFIG.LOCATIONS || [];
+      const count = locs.length || 4;
+      const idx = ((targetLoc % count) + count) % count;
+      const meta = locs[idx] || { icon: '🏙️', name: 'ЛОКАЦИЯ', chapter: 'ГЛАВА', subtitle: '', accent: '#38bdf8' };
+      const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+      const chText = chapterNum
+        ? ('ГЛАВА ' + (roman[chapterNum - 1] || chapterNum))
+        : (meta.chapter || 'ГЛАВА');
+
+      this.locTransition.active = true;
+      this.locTransition.timer = 0;
+      this.locTransition.targetLoc = idx;
+      this.locTransition.switched = false;
+      this.locTransition.onSwitched = typeof onSwitched === 'function' ? onSwitched : null;
+      this.locTransition.accent = meta.accent || '#38bdf8';
+      this.locTransition.icon = meta.icon || '🏙️';
+      this.locTransition.chapter = chText;
+      this.locTransition.title = meta.name || 'ЛОКАЦИЯ';
+      this.locTransition.subtitle = meta.subtitle || '';
+
+      NB.sound.playLocationTransition();
+      this.addShake(6);
+    }
+
+    _updateLocationTransition(dt) {
+      const tr = this.locTransition;
+      if (!tr || !tr.active) return;
+
+      tr.timer += dt;
+      if (!tr.switched && tr.timer >= tr.fadeIn) {
+        tr.switched = true;
+        const meta = this.arena.setLocation(tr.targetLoc);
+        this.puddles = [];
+        this.fireZones = [];
+        this.spits = [];
+        this.fireballs = [];
+        if (this.player) this.arena.resolveCircle(this.player);
+        for (let i = 0; i < this.foxes.length; i++) {
+          this.arena.resolveCircle(this.foxes[i]);
+        }
+        for (let i = 0; i < this.enemies.length; i++) {
+          this.arena.resolveCircle(this.enemies[i]);
+        }
+        this._initAmbientParticles();
+        this.addShake(8);
+        if (this.ui && typeof this.ui.showLocationCard === 'function') {
+          this.ui.showLocationCard(tr.chapter, meta);
+        }
+        if (tr.onSwitched) {
+          const cb = tr.onSwitched;
+          tr.onSwitched = null;
+          cb(meta);
+        }
+      }
+
+      const total = tr.fadeIn + tr.hold + tr.fadeOut;
+      if (tr.timer >= total) {
+        tr.active = false;
+        tr.timer = 0;
+      }
+    }
+
+    _drawLocationTransition(ctx, W, H) {
+      const tr = this.locTransition;
+      if (!tr || !tr.active) return;
+
+      const t = tr.timer;
+      const total = tr.fadeIn + tr.hold + tr.fadeOut;
+      let darkAlpha = 0;
+      if (t < tr.fadeIn) {
+        darkAlpha = (t / tr.fadeIn) * 0.96;
+      } else if (t < tr.fadeIn + tr.hold) {
+        darkAlpha = 0.96;
+      } else {
+        const outP = Math.min(1, (t - tr.fadeIn - tr.hold) / tr.fadeOut);
+        darkAlpha = 0.96 * (1 - outP * outP);
+      }
+
+      const progress = Math.min(1, t / total);
+      const cx = W / 2;
+      const cy = H / 2;
+      const maxR = Math.hypot(cx, cy) * 1.15;
+
+      ctx.save();
+      // Вихревое затемнение тёмной энергии по краям и центру
+      const grad = ctx.createRadialGradient(cx, cy, maxR * 0.05, cx, cy, maxR);
+      grad.addColorStop(0, 'rgba(11, 13, 24, ' + Math.min(1, darkAlpha * 0.88).toFixed(3) + ')');
+      grad.addColorStop(0.58, 'rgba(6, 7, 15, ' + Math.min(1, darkAlpha * 0.97).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(2, 3, 8, ' + darkAlpha.toFixed(3) + ')');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Расходящиеся волны энергии
+      const switchDist = Math.abs(t - tr.fadeIn);
+      const flashAlpha = Math.max(0, 1 - switchDist / 0.35);
+      for (let i = 0; i < 3; i++) {
+        const ringP = (progress * 1.35 + i * 0.16) % 1;
+        const r = Math.max(12, ringP * maxR * 0.95);
+        const alpha = (1 - ringP) * (0.28 + flashAlpha * 0.36);
+        ctx.strokeStyle = tr.accent;
+        ctx.globalAlpha = Math.max(0, Math.min(0.8, alpha));
+        ctx.lineWidth = 2.5 + (1 - ringP) * 4;
         ctx.beginPath();
-        ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x - d.len * 0.22, d.y + d.len);
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
       }
+
+      // Светлая вспышка в момент смены карты
+      if (flashAlpha > 0.02) {
+        ctx.globalAlpha = flashAlpha * 0.24;
+        ctx.fillStyle = tr.accent;
+        ctx.fillRect(0, 0, W, H);
+      }
+
       ctx.restore();
     }
 
@@ -231,6 +451,7 @@
         heroStats: this.heroStats || {},
         unlocks: this.unlocks || { tema: false, maxWaveCompleted: 0 },
         savedRun: saved,
+        season: NB.CONFIG.SEASON || 'v21',
         bestHero: heroCfg ? heroCfg.name : bestHero,
         skipLeaderboard: Boolean(this.usedMasterPanel)
       };
@@ -238,6 +459,17 @@
 
     _applyCloudProfile(profile, isMerge) {
       if (!profile || typeof profile !== 'object') return;
+      const currentSeason = NB.CONFIG.SEASON || 'v21';
+      if (profile.season !== currentSeason) {
+        // Профиль из прошлого сезона: аккаунт и ник сохраняем, но старые монеты/улучшения/рекорды не переносим
+        this.ui.updateHighScore(this.highScore);
+        this.ui.updateHeroStats(this.heroStats);
+        this.ui.updateUnlocks(this.unlocks);
+        this.ui.updateShop(this.coins, this.upgrades);
+        this.ui.updateContinueButton(this.loadSavedRun());
+        this._scheduleCloudSync(true);
+        return;
+      }
       const heroes = NB.CONFIG.CHARACTER_ORDER || ['andrey', 'pasha', 'lekha', 'tema', 'shmel'];
 
       if (isMerge) {
@@ -1259,6 +1491,11 @@
       this.camera.shake = 0;
       this.input.mouseDown = false;
       this._resetTouchInput();
+      this.locTransition.active = false;
+      this.locTransition.timer = 0;
+      this.locTransition.switched = false;
+      this.locTransition.onSwitched = null;
+      this._initAmbientParticles();
 
       // Ставим камеру сразу на игрока с учётом текущего зума
       const worldW = this.viewWidth / this.zoom;
@@ -1297,14 +1534,23 @@
     }
 
     _getWaveEnemyCount(wave) {
-      if (wave === 1) return 7;
-      if (wave === 2) return 10;
-      if (wave === 3) return 13;
-      const baseCount = 11 + (wave - 3) * 2.5;
-      // На волне Товарняка (21, 49...) снижаем число обычных врагов ради дуэли с боссом
+      // Плавная кривая численности волн под 4 ступени сложности (волны 1–28 и далее)
+      const curve = [
+        6, 8, 10, 12, 14, 16, 10,
+        16, 17, 18, 19, 21, 22, 12,
+        21, 22, 23, 25, 26, 27, 10,
+        26, 27, 28, 30, 31, 32, 14
+      ];
+      if (wave >= 1 && wave <= curve.length) {
+        return curve[wave - 1];
+      }
       const bossInterval = NB.CONFIG.BOSS_EVERY_N_WAVES || 7;
+      const baseCount = 32 + (wave - 28) * 1.4;
       if (wave % bossInterval === 0 && (Math.floor(wave / bossInterval) % 4) === 3) {
-        return Math.max(8, Math.round(baseCount * 0.42));
+        return Math.max(10, Math.round(baseCount * 0.38));
+      }
+      if (wave % bossInterval === 0) {
+        return Math.max(12, Math.round(baseCount * 0.5));
       }
       return Math.round(baseCount);
     }
@@ -1314,20 +1560,22 @@
       this.wave += 1;
       const bossInterval = NB.CONFIG.BOSS_EVERY_N_WAVES || 7;
 
-      // После каждого босса (волны 8, 15, 22, 29...) переключаем локацию арены
+      // После каждого босса (волны 8, 15, 22, 29...) плавно переходим на новую локацию
       const chapter = Math.floor((this.wave - 1) / bossInterval) % 4;
+      const chapterNum = Math.floor((this.wave - 1) / bossInterval) + 1;
       let locationChanged = false;
       if (!this.manualLocationOverride && this.arena.locationIndex !== chapter) {
-        this.arena.setLocation(chapter);
-        this.puddles = [];
-        this.fireZones = [];
-        this.spits = [];
-        this.fireballs = [];
-        if (this.player) this.arena.resolveCircle(this.player);
-        for (let i = 0; i < this.foxes.length; i++) {
-          this.arena.resolveCircle(this.foxes[i]);
-        }
         locationChanged = true;
+        let newEnemyNote = '';
+        if (this.wave === 8) newEnemyNote = ' · ПОЯВИЛИСЬ ЖЕЛЧЕПЛЮИ!';
+        else if (this.wave === 15) newEnemyNote = ' · ПОЯВИЛИСЬ МАШИНИСТЫ!';
+        else if (this.wave === 22) newEnemyNote = ' · ПОЯВИЛИСЬ ВЫГОРЕВШИЕ!';
+        const waveNum = this.wave;
+        this._startLocationTransition(chapter, chapterNum, (locMeta) => {
+          if (waveNum % bossInterval !== 0 && this.ui) {
+            this.ui.showBanner(locMeta.icon + ' ' + locMeta.name.toUpperCase() + newEnemyNote, true);
+          }
+        });
       }
       this.manualLocationOverride = false;
 
@@ -1379,18 +1627,9 @@
           NB.sound.playBossWarning();
         }
         this.ui.showBanner(bannerText, true);
-      } else {
+      } else if (!locationChanged) {
         NB.sound.playWaveStart();
-        const locMeta = this.arena.getLocationMeta();
-        if (locationChanged) {
-          let newEnemyNote = '';
-          if (this.wave === 8) newEnemyNote = ' · ПОЯВИЛИСЬ ЖЕЛЧЕПЛЮИ!';
-          else if (this.wave === 15) newEnemyNote = ' · ПОЯВИЛИСЬ МАШИНИСТЫ!';
-          else if (this.wave === 22) newEnemyNote = ' · ПОЯВИЛИСЬ ВЫГОРЕВШИЕ!';
-          this.ui.showBanner(locMeta.icon + ' ЛОКАЦИЯ: ' + locMeta.name.toUpperCase() + newEnemyNote, true);
-        } else {
-          this.ui.showBanner('ВОЛНА ' + this.wave, false);
-        }
+        this.ui.showBanner('ВОЛНА ' + this.wave, false);
       }
     }
 
@@ -1730,14 +1969,16 @@
       if (!this.isMasterAccount()) return;
       this.usedMasterPanel = true;
       this.manualLocationOverride = true;
-      const meta = this.arena.setLocation(locIndex);
-      if (this.player) {
-        this.arena.resolveCircle(this.player);
+      const locs = NB.CONFIG.LOCATIONS || [];
+      const count = locs.length || 4;
+      const idx = ((locIndex % count) + count) % count;
+      if (this.state === 'playing') {
+        this._startLocationTransition(idx, idx + 1);
+      } else {
+        const meta = this.arena.setLocation(idx);
+        this._initAmbientParticles();
+        this.ui.showBanner(meta.icon + ' ЛОКАЦИЯ: ' + meta.name.toUpperCase(), false);
       }
-      for (let i = 0; i < this.enemies.length; i++) {
-        this.arena.resolveCircle(this.enemies[i]);
-      }
-      this.ui.showBanner(meta.icon + ' ЛОКАЦИЯ: ' + meta.name.toUpperCase(), false);
     }
 
     masterAction(act) {
@@ -1827,6 +2068,10 @@
         return;
       }
 
+      if (this.locTransition && this.locTransition.active) {
+        this._updateLocationTransition(dt);
+      }
+
       this.player.update(dt, this.input, this.arena, this.camera, this);
 
       // Камера плавно следует за игроком и чуть смещается по направлению фонаря/прицела
@@ -1858,16 +2103,17 @@
         }
       }
 
-      if (this.enemiesToSpawn > 0) {
+      const transitionBlockingSpawn = this.locTransition && this.locTransition.active && !this.locTransition.switched;
+      if (this.enemiesToSpawn > 0 && !transitionBlockingSpawn) {
         this.spawnTimer -= dt;
-        const maxAlive = hasMachinistBoss ? 5 : Math.min(26, 8 + this.wave * 2);
+        const maxAlive = hasMachinistBoss ? 5 : Math.min(28, 8 + this.wave * 2);
         if (this.spawnTimer <= 0 && this.enemies.length < maxAlive) {
           this._spawnEnemy(false);
           this.enemiesToSpawn -= 1;
-          const baseDelay = Math.max(0.32, 1.35 - this.wave * 0.08);
+          const baseDelay = Math.max(0.28, 1.32 - this.wave * 0.055);
           this.spawnTimer = hasMachinistBoss ? Math.max(2.0, baseDelay * 2.6) : baseDelay;
         }
-      } else if (this.enemies.length === 0) {
+      } else if (this.enemiesToSpawn <= 0 && this.enemies.length === 0) {
         this.wavePauseTimer += dt;
         if (this.wavePauseTimer >= 1.7) {
           this.wavePauseTimer = 0;
@@ -2292,6 +2538,11 @@
       // 10. Прицел у курсора мыши (на тач-устройствах и на паузе скрыт)
       if (this.state === 'playing' && !this.input.useTouch && !this.pausedByUser) {
         this._drawCrosshair(ctx);
+      }
+
+      // 11. Визуальный эффект перехода между локациями
+      if (this.locTransition && this.locTransition.active) {
+        this._drawLocationTransition(ctx, W, H);
       }
     }
 

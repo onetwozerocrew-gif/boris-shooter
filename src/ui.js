@@ -105,12 +105,15 @@
         secondChancesNum: document.getElementById('second-chances-num'),
 
         btnMasterMenu: document.getElementById('btn-master-menu'),
-        btnMasterHud: document.getElementById('btn-master-hud'),
         btnMasterPause: document.getElementById('btn-master-pause'),
         masterScreen: document.getElementById('master-screen'),
         btnMasterClose: document.getElementById('btn-master-close'),
         masterWaveInput: document.getElementById('master-wave-input'),
         btnMasterWaveGo: document.getElementById('btn-master-wave-go'),
+        locationBanner: document.getElementById('location-banner'),
+        locChapter: document.getElementById('loc-chapter'),
+        locTitle: document.getElementById('loc-title'),
+        locSub: document.getElementById('loc-sub'),
 
         storyScreen: document.getElementById('story-screen'),
         storyCard: document.getElementById('story-card'),
@@ -461,8 +464,8 @@
         });
       }
 
-      // Мастер-панель тестирования (доступна только для ника «Босс»)
-      [this.el.btnMasterMenu, this.el.btnMasterHud, this.el.btnMasterPause].forEach(function (btn) {
+      // Мастер-панель тестирования (доступна только для ника «Босс» в меню и паузе)
+      [this.el.btnMasterMenu, this.el.btnMasterPause].forEach(function (btn) {
         if (!btn) return;
         btn.addEventListener('click', function () {
           NB.sound.init();
@@ -926,10 +929,29 @@
     // ===== МАСТЕР-ПАНЕЛЬ, ИСТОРИЯ И ВТОРОЙ ШАНС =====
     setMasterVisible(visible) {
       const show = Boolean(visible);
-      [this.el.btnMasterMenu, this.el.btnMasterHud, this.el.btnMasterPause].forEach(function (btn) {
+      [this.el.btnMasterMenu, this.el.btnMasterPause].forEach(function (btn) {
         if (btn) btn.classList.toggle('hidden', !show);
       });
       if (!show) this.closeMasterModal();
+    }
+
+    showLocationCard(chapterNum, locMeta) {
+      const el = this.el.locationBanner;
+      if (!el || !locMeta) return;
+      const romans = ['I', 'II', 'III', 'IV'];
+      const chRoman = romans[((chapterNum - 1) % 4 + 4) % 4] || String(chapterNum);
+      if (this.el.locChapter) this.el.locChapter.textContent = 'ГЛАВА ' + chRoman;
+      if (this.el.locTitle) this.el.locTitle.textContent = (locMeta.icon || '🏙️') + ' ' + String(locMeta.name || '').toUpperCase();
+      if (this.el.locSub) this.el.locSub.textContent = locMeta.subtitle || '';
+      el.style.setProperty('--loc-accent', locMeta.accent || '#fde047');
+      el.classList.remove('hidden', 'show');
+      void el.offsetWidth;
+      el.classList.add('show');
+      if (this._locBannerTimer) clearTimeout(this._locBannerTimer);
+      this._locBannerTimer = setTimeout(function () {
+        el.classList.remove('show');
+        el.classList.add('hidden');
+      }, 2800);
     }
 
     openMasterModal() {

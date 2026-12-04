@@ -6,7 +6,7 @@ rules_version = '2';
 //
 // Collection: profiles/{uid}
 // Document ID: Firebase Auth UID владельца
-// Fields (все 9 полей обязательны при create и update):
+// Fields (9 обязательных полей при create и update + 1 опциональное):
 //   - nick: string (2..20 символов) — отображаемый ник игрока
 //   - highScore: int (0..10000000) — лучший счёт
 //   - maxWave: int (0..999) — максимальная достигнутая волна
@@ -16,6 +16,7 @@ rules_version = '2';
 //   - unlocks: map (ключи ['tema', 'maxWaveCompleted']; tema: bool, maxWaveCompleted: int 0..999)
 //   - savedRun: null | map (макс. 20 ключей) — сохранённый незавершённый забег
 //   - updatedAt: timestamp | int (>= 0) — время последнего обновления
+//   - season (опционально): string (1..16 символов) — идентификатор сезона
 //
 // Collection: leaderboard/{uid}
 // Document ID: Firebase Auth UID владельца
@@ -99,7 +100,7 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidProfile(data) {
-      let allowedFields = [
+      let requiredFields = [
         'nick',
         'highScore',
         'maxWave',
@@ -110,8 +111,20 @@ service cloud.firestore {
         'savedRun',
         'updatedAt'
       ];
+      let allowedFields = [
+        'nick',
+        'highScore',
+        'maxWave',
+        'coins',
+        'upgrades',
+        'heroStats',
+        'unlocks',
+        'savedRun',
+        'updatedAt',
+        'season'
+      ];
       return hasOnlyAllowedFields(data, allowedFields) &&
-        hasRequiredFields(data, allowedFields) &&
+        hasRequiredFields(data, requiredFields) &&
         isValidStringLength(data.nick, 2, 20) &&
         isValidIntRange(data.highScore, 0, 10000000) &&
         isValidIntRange(data.maxWave, 0, 999) &&
@@ -120,7 +133,8 @@ service cloud.firestore {
         isValidHeroStats(data.heroStats) &&
         isValidUnlocks(data.unlocks) &&
         isValidSavedRun(data.savedRun) &&
-        isValidTimestampOrInt(data.updatedAt);
+        isValidTimestampOrInt(data.updatedAt) &&
+        (!('season' in data) || isValidStringLength(data.season, 1, 16));
     }
 
     function isValidLeaderboardEntry(data) {
